@@ -6,7 +6,7 @@ import { z } from 'zod';
  */
 export const HealthResponseSchema = z.object({
   status: z.literal('ok'),
-  /** Semantic version of the running API build. */
+  /** Build identifier: the deployed commit SHA, or the package version when run locally. */
   version: z.string().min(1),
   /** Process uptime in seconds. */
   uptime: z.number().nonnegative(),
