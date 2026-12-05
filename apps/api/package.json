@@ -22,7 +22,7 @@
   "dependencies": {
     "@docubot/shared": "workspace:^",
     "@nestjs/common": "^11",
-    "@nestjs/config": "^4",
+    "@nestjs/config": "^12",
     "@nestjs/core": "^11",
     "@nestjs/platform-express": "^11",
     "@paralleldrive/cuid2": "^2.3.1",
