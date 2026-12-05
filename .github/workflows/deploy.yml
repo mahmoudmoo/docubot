@@ -12,9 +12,6 @@ on:
     branches: [main]
   # Manual redeploy of main (e.g. after rotating a secret). Refused on any other branch below.
   workflow_dispatch:
-  # TEMPORARY (pre-merge pipeline proof, removed before review)
-  push:
-    branches: [mahmoudmoody869/doc-4-automate-deployment-web-and-api-on]
 
 # Least privilege: the job only reads the repo; Vercel and Neon are reached with their own secrets.
 permissions:
@@ -42,8 +39,7 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      github.event_name == 'push'
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Required reviewers / wait timers can be added on this environment (docs/deploy.md).
