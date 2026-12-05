@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "turbo run dev --filter=@docubot/api --filter=@docubot/web",
     "build": "turbo run build",
-    "lint": "turbo run lint && prettier --check .",
+    "lint": "turbo run lint && prettier --check . && pnpm check:no-real-ai",
+    "check:no-real-ai": "node scripts/check-no-real-ai.mjs",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
