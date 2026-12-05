@@ -1,0 +1,24 @@
+{
+  "name": "@docubot/widget",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Embeddable DocuBot chat widget, shipped as a single IIFE script.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite build --watch",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@docubot/config": "workspace:^",
+    "@types/node": "^22",
+    "@vitest/coverage-v8": "^5",
+    "eslint": "^10",
+    "jsdom": "^29",
+    "typescript": "~5.9.3",
+    "vite": "^8",
+    "vitest": "^5"
+  }
+}
