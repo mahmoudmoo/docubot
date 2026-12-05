@@ -19,7 +19,39 @@
   "auth": {
     "login": "Log in",
     "signup": "Sign up",
-    "logout": "Log out"
+    "logout": "Log out",
+    "signupTitle": "Create your account",
+    "signupSubtitle": "Start with a free workspace. No card needed.",
+    "loginTitle": "Log in",
+    "loginSubtitle": "Welcome back. Log in to your workspace.",
+    "nameLabel": "Full name",
+    "workEmailLabel": "Work email",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "passwordHint": "At least 8 characters.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "createAccount": "Create account",
+    "haveAccount": "Already have an account?",
+    "noAccount": "New to DocuBot?",
+    "createAnAccount": "Create an account",
+    "signedInAs": "Signed in as {name}.",
+    "sessionErrorTitle": "We could not load your account.",
+    "validation": {
+      "invalid": "Check this field.",
+      "nameTooShort": "Enter at least 2 characters.",
+      "nameTooLong": "Use at most 80 characters.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordTooShort": "Use at least 8 characters.",
+      "passwordTooLong": "Use at most 128 characters.",
+      "passwordRequired": "Enter your password."
+    },
+    "errors": {
+      "emailTaken": "An account with this email may already exist. Try logging in instead.",
+      "invalidCredentials": "The email or password is incorrect.",
+      "tooManyAttempts": "Too many attempts. Please wait a minute and try again.",
+      "generic": "Something went wrong. Please try again."
+    }
   },
   "onboarding": {
     "title": "Set up your assistant"
