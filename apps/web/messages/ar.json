@@ -54,7 +54,54 @@
     }
   },
   "onboarding": {
-    "title": "جهّز مساعدك"
+    "title": "جهّز مساعدك",
+    "progress": "تقدّم الإعداد",
+    "loading": "جارٍ التحميل",
+    "loadError": "تعذّر تحميل خطوات الإعداد.",
+    "retry": "حاول مرة أخرى",
+    "logout": "تسجيل الخروج",
+    "back": "رجوع",
+    "continue": "متابعة",
+    "finish": "إنهاء",
+    "comingSoon": "هذه الخطوة قادمة قريبًا. يمكنك المتابعة الآن.",
+    "steps": {
+      "business": {
+        "pill": "النشاط",
+        "title": "حدّثنا عن نشاطك التجاري"
+      },
+      "documents": {
+        "pill": "المستندات",
+        "title": "أضف مستنداتك"
+      },
+      "bot": {
+        "pill": "البوت",
+        "title": "خصّص البوت"
+      },
+      "install": {
+        "pill": "التثبيت",
+        "title": "ثبّته على موقعك"
+      }
+    },
+    "business": {
+      "nameLabel": "اسم الشركة",
+      "websiteLabel": "الموقع الإلكتروني",
+      "websiteHint": "النطاق فقط، مثل smilecare.example.",
+      "languageLabel": "لغة الإجابة الافتراضية",
+      "languages": {
+        "AUTO": "تلقائي — الرد بلغة العميل",
+        "AR": "العربية",
+        "EN": "الإنجليزية"
+      }
+    },
+    "validation": {
+      "invalid": "راجع هذا الحقل.",
+      "workspaceNameTooShort": "اكتب حرفين على الأقل.",
+      "workspaceNameTooLong": "استخدم 100 حرف كحد أقصى.",
+      "websiteInvalid": "اكتب نطاقًا صحيحًا، مثل smilecare.example."
+    },
+    "errors": {
+      "generic": "حدث خطأ ما. حاول مرة أخرى."
+    }
   },
   "dashboard": {
     "title": "لوحة التحكم"

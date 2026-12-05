@@ -1,9 +1,20 @@
-import { useTranslations } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 
-import { SessionPlaceholder } from '@/components/auth/session-placeholder';
+import { OnboardingWizard } from '@/components/onboarding/onboarding-wizard';
 
-/** Placeholder until the onboarding wizard lands (DOC-8). Protected by the middleware. */
+import type { Metadata } from 'next';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: 'onboarding' });
+  return { title: `${t('title')} · DocuBot` };
+}
+
+/** Onboarding wizard. Protected by the middleware; progress is stored on the server. */
 export default function OnboardingPage() {
-  const t = useTranslations('onboarding');
-  return <SessionPlaceholder title={t('title')} />;
+  return <OnboardingWizard />;
 }

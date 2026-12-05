@@ -1,0 +1,39 @@
+import type { Workspace } from '@docubot/shared';
+
+import { BusinessStep } from './business-step';
+import { ComingSoonStep } from './coming-soon-step';
+
+import type { ComponentType } from 'react';
+
+/**
+ * What the wizard hands to every step. A step renders one `<form id={formId}>`: the shell's
+ * Continue button submits it, so every step gets the same footer, focus order and Enter-to-submit
+ * behaviour without knowing about navigation.
+ */
+export interface StepProps {
+  workspace: Workspace;
+  formId: string;
+  /**
+   * Call from the form's submit handler. Runs `save` (if any) and, only when it succeeds, moves
+   * the wizard on; failures are shown by the shell. Resolves either way.
+   */
+  onContinue: (save?: () => Promise<Workspace>) => Promise<void>;
+}
+
+export type StepId = 'business' | 'documents' | 'bot' | 'install';
+
+export interface StepDefinition {
+  id: StepId;
+  Component: ComponentType<StepProps>;
+}
+
+/**
+ * The wizard's steps in order (index + 1 = `Workspace.onboardingStep`). Plug a real step in by
+ * replacing its `ComingSoonStep` entry: DOC-10 (documents), DOC-16 (bot), DOC-19 (install).
+ */
+export const STEPS: readonly StepDefinition[] = [
+  { id: 'business', Component: BusinessStep },
+  { id: 'documents', Component: ComingSoonStep },
+  { id: 'bot', Component: ComingSoonStep },
+  { id: 'install', Component: ComingSoonStep },
+];

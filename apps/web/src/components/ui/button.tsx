@@ -11,6 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+        secondary: 'border border-border bg-background text-foreground hover:bg-muted',
         ghost: 'bg-transparent text-foreground hover:bg-muted',
         danger: 'bg-danger text-primary-foreground hover:bg-danger-hover',
       },
