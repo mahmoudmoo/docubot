@@ -3,10 +3,19 @@
   "compilerOptions": {
     "types": ["node"],
     "incremental": true,
+    "allowImportingTsExtensions": true,
     "plugins": [{ "name": "next" }],
     "baseUrl": ".",
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["next-env.d.ts", "src", "*.ts", "*.mts", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "src",
+    "scripts",
+    "messages",
+    "*.ts",
+    "*.mts",
+    ".next/types/**/*.ts"
+  ],
   "exclude": ["node_modules"]
 }

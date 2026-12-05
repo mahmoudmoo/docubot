@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // next-intl imports 'next/navigation' without extension; let Vite resolve it.
+    server: { deps: { inline: ['next-intl'] } },
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
