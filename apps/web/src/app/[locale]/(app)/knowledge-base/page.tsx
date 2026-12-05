@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/shell/placeholder-page';
+import { KnowledgeBaseView } from '@/components/knowledge-base/knowledge-base-view';
 
 export default function Page() {
-  return <PlaceholderPage namespace="kb" />;
+  return <KnowledgeBaseView />;
 }

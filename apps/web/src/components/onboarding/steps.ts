@@ -2,6 +2,7 @@ import type { Workspace } from '@docubot/shared';
 
 import { BusinessStep } from './business-step';
 import { ComingSoonStep } from './coming-soon-step';
+import { DocumentsStep } from './documents-step';
 
 import type { ComponentType } from 'react';
 
@@ -18,6 +19,8 @@ export interface StepProps {
    * the wizard on; failures are shown by the shell. Resolves either way.
    */
   onContinue: (save?: () => Promise<Workspace>) => Promise<void>;
+  /** Enables or disables the shell's Continue button (enabled by default on every step). */
+  setCanContinue: (canContinue: boolean) => void;
 }
 
 export type StepId = 'business' | 'documents' | 'bot' | 'install';
@@ -29,11 +32,11 @@ export interface StepDefinition {
 
 /**
  * The wizard's steps in order (index + 1 = `Workspace.onboardingStep`). Plug a real step in by
- * replacing its `ComingSoonStep` entry: DOC-10 (documents), DOC-16 (bot), DOC-19 (install).
+ * replacing its `ComingSoonStep` entry: DOC-16 (bot), DOC-19 (install).
  */
 export const STEPS: readonly StepDefinition[] = [
   { id: 'business', Component: BusinessStep },
-  { id: 'documents', Component: ComingSoonStep },
+  { id: 'documents', Component: DocumentsStep },
   { id: 'bot', Component: ComingSoonStep },
   { id: 'install', Component: ComingSoonStep },
 ];

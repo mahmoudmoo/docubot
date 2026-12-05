@@ -4,6 +4,7 @@ import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiError, apiUrl, authHandlers } from '@/test/msw/auth-handlers';
+import { fakeDocumentsApi } from '@/test/msw/documents-handlers';
 import { server } from '@/test/msw/server';
 import { fakeWorkspaceApi, freshWorkspace } from '@/test/msw/workspace-handlers';
 import { renderWithIntl } from '@/test/render';
@@ -23,7 +24,7 @@ vi.mock('next/navigation', () => ({
 const COPY = {
   en: {
     business: 'Tell us about your business',
-    documents: 'Add your documents',
+    documents: 'Upload your first documents',
     install: 'Install on your website',
     name: 'Company name',
     website: 'Website',
@@ -36,7 +37,7 @@ const COPY = {
   },
   ar: {
     business: 'حدّثنا عن نشاطك التجاري',
-    documents: 'أضف مستنداتك',
+    documents: 'ارفع مستنداتك الأولى',
     install: 'ثبّته على موقعك',
     name: 'اسم الشركة',
     website: 'الموقع الإلكتروني',
@@ -52,6 +53,7 @@ const COPY = {
 describe('OnboardingWizard', () => {
   beforeEach(() => {
     replace.mockClear();
+    server.use(...fakeDocumentsApi().handlers);
   });
 
   it('renders the step stored on the server, with the pills filled up to it', async () => {
@@ -103,6 +105,31 @@ describe('OnboardingWizard', () => {
     ]);
     expect(api.progress).toEqual([{ step: 2 }]);
     expect(api.state).toMatchObject({ name: 'Smile Care Dental Clinic', onboardingStep: 2 });
+  });
+
+  it('step 2 needs a document to continue, and Skip for now moves on without one', async () => {
+    const api = fakeWorkspaceApi({ ...freshWorkspace, name: 'Smile Care', onboardingStep: 2 });
+    server.use(...api.handlers);
+    renderWithIntl(<OnboardingWizard />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
+      'Customize your bot',
+    );
+    expect(api.progress).toEqual([{ step: 3 }]);
+    // Continue is enabled again on the next step.
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
+  it('step 2 disables Continue until a document exists', async () => {
+    server.use(...fakeWorkspaceApi({ ...freshWorkspace, onboardingStep: 2 }).handlers);
+    renderWithIntl(<OnboardingWizard />);
+
+    await screen.findByRole('button', { name: 'Skip for now' });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    });
   });
 
   it('goes back to the previous step and shows the saved data again', async () => {

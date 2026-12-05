@@ -36,6 +36,7 @@ export function OnboardingWizard() {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [canContinue, setCanContinue] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -130,12 +131,15 @@ export function OnboardingWizard() {
         return;
       }
       const next = await updateOnboarding(api, { step: step + 1 });
+      // Each step starts with Continue enabled; a step that needs more disables it on mount.
+      setCanContinue(true);
       setState({ status: 'ready', step: next.onboardingStep, workspace: { ...saved, ...next } });
     });
 
   const onBack = () =>
     run(async () => {
       const previous = await updateOnboarding(api, { step: step - 1 });
+      setCanContinue(true);
       setState({ status: 'ready', step: previous.onboardingStep, workspace: previous });
     });
 
@@ -155,7 +159,13 @@ export function OnboardingWizard() {
             </h1>
             <div className="mt-5 flex flex-col gap-4">
               {failed ? <FormAlert>{t('errors.generic')}</FormAlert> : null}
-              <Component key={id} workspace={workspace} formId={formId} onContinue={onContinue} />
+              <Component
+                key={id}
+                workspace={workspace}
+                formId={formId}
+                onContinue={onContinue}
+                setCanContinue={setCanContinue}
+              />
             </div>
             <div className="mt-6 flex items-center justify-between gap-3">
               <Button
@@ -165,7 +175,7 @@ export function OnboardingWizard() {
               >
                 {t('back')}
               </Button>
-              <Button type="submit" form={formId} loading={busy}>
+              <Button type="submit" form={formId} loading={busy} disabled={!canContinue}>
                 {isLast ? t('finish') : t('continue')}
               </Button>
             </div>
