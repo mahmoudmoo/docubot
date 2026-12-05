@@ -14,7 +14,7 @@ export class ApiClient {
   }
 
   /**
-   * `POST /auth/login` (added by DOC-7). On success the API sets the session cookies on this
+   * `POST /auth/login`. On success the API sets the session cookies on this
    * request context, from where the `authenticatedPage` fixture copies them into the browser.
    */
   login(credentials: { email: string; password: string }): Promise<APIResponse> {
