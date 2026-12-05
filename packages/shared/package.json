@@ -35,10 +35,10 @@
   },
   "devDependencies": {
     "@docubot/config": "workspace:^",
-    "@vitest/coverage-v8": "^4",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
     "tsup": "^9.0.0",
     "typescript": "~5.9.3",
-    "vitest": "^4"
+    "vitest": "^5.1.2"
   }
 }

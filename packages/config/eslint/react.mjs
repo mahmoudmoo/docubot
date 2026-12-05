@@ -18,7 +18,7 @@ export function react({ tsconfigRootDir, next = false }) {
       languageOptions: { globals: { ...globals.browser } },
     },
     jsxA11y.flatConfigs.strict,
-    reactHooks.configs['recommended-latest'],
+    reactHooks.configs.flat['recommended-latest'],
     ...(next
       ? [
           {

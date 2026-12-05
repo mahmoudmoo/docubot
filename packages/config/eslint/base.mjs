@@ -2,6 +2,7 @@
 // typescript-eslint strict-type-checked + security + import ordering; Prettier owns formatting.
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import importX from 'eslint-plugin-import-x';
 import security from 'eslint-plugin-security';
 import tseslint from 'typescript-eslint';
@@ -37,7 +38,7 @@ export function base({ tsconfigRootDir }) {
         },
       },
       settings: {
-        'import-x/resolver': { typescript: true, node: true },
+        'import-x/resolver-next': [createTypeScriptImportResolver({ alwaysTryTypes: true })],
       },
       linterOptions: {
         reportUnusedDisableDirectives: 'error',
