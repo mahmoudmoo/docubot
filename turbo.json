@@ -37,7 +37,7 @@
     "test:e2e": {
       "dependsOn": ["^build", "@docubot/api#build", "@docubot/web#build"],
       "cache": false,
-      "passThroughEnv": ["E2E_*", "DATABASE_URL", "PLAYWRIGHT_*"]
+      "passThroughEnv": ["E2E_*", "AI_PROVIDER", "PLAYWRIGHT_*"]
     },
     "dev": {
       "dependsOn": ["^build"],

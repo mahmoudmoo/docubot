@@ -1,34 +1,61 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const WEB_URL = process.env.E2E_WEB_URL ?? 'http://localhost:3000';
-const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000';
-const isCI = Boolean(process.env.CI);
+import { API_URL, E2E_DATABASE_URL, isCI, WEB_URL } from './support/env';
 
 /**
- * Chromium only, one project per UI language. Both projects run every spec;
- * specs read `testInfo.project.name` when behaviour differs by locale.
+ * DocuBot E2E harness (see docs/testing.md).
+ *
+ * - `globalSetup` resets and seeds a dedicated E2E database before the run.
+ * - `webServer` starts the production builds of the API (fake AI, E2E database) and the web
+ *   app; `pnpm test:e2e` builds both first via Turborepo.
+ * - Every spec runs in English and Arabic on desktop Chromium; specs tagged `@smoke` also run
+ *   on a 375 px mobile viewport.
  */
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './global-setup.ts',
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  reporter: isCI ? [['html', { open: 'never' }], ['github']] : [['list']],
+  workers: isCI ? 2 : '50%',
+  reporter: [['html', { open: 'never' }], isCI ? ['github'] : ['list']],
   use: {
     baseURL: WEB_URL,
-    trace: 'retain-on-failure',
+    trace: 'on-first-retry',
+    video: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'en', use: { ...devices['Desktop Chrome'], locale: 'en-US' } },
-    { name: 'ar', use: { ...devices['Desktop Chrome'], locale: 'ar-EG' } },
+    { name: 'chromium-en', use: { ...devices['Desktop Chrome'], locale: 'en-US' } },
+    { name: 'chromium-ar', use: { ...devices['Desktop Chrome'], locale: 'ar-EG' } },
+    {
+      name: 'mobile',
+      grep: /@smoke/,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 375, height: 812 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        locale: 'en-US',
+      },
+    },
   ],
-  // Runs the production builds of the API and web app (`pnpm test:e2e` builds both first via Turborepo).
   webServer: [
     {
       command: 'pnpm --filter @docubot/api start',
       url: `${API_URL}/health`,
       reuseExistingServer: !isCI,
       timeout: 120_000,
+      env: {
+        NODE_ENV: 'test',
+        API_PORT: new URL(API_URL).port || '4000',
+        DATABASE_URL: E2E_DATABASE_URL,
+        CORS_ORIGINS: WEB_URL,
+        // Security/cost: tests never reach a real AI API.
+        AI_PROVIDER: 'fake',
+        LOG_LEVEL: 'warn',
+      },
     },
     {
       command: 'pnpm --filter @docubot/web start',
