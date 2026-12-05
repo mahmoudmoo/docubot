@@ -21,18 +21,21 @@ const RULES = [
     pattern: /from\s+['"](@google\/genai|@google\/generative-ai|openai|@anthropic-ai\/sdk)['"]/,
   },
   {
-    name: 'real AI API host',
-    pattern:
-      /(generativelanguage|aiplatform)\.googleapis\.com|api\.openai\.com|api\.anthropic\.com/,
-  },
-  {
     name: 'AI_PROVIDER set to a real provider',
     pattern: /AI_PROVIDER\s*(=|:)\s*['"]?(?!fake\b)[a-z]+/,
   },
 ];
 
+// Plain substring search: these are source lines, not URLs being validated.
+const REAL_AI_HOSTS = [
+  'generativelanguage.googleapis.com',
+  'aiplatform.googleapis.com',
+  'api.openai.com',
+  'api.anthropic.com',
+];
+
 // The env-schema spec names 'gemini' only to prove production rejects
-// the fake provider; they never set the process environment.
+// the fake provider; it never sets the process environment.
 const ALLOWED = new Set(['apps/api/src/config/env.schema.spec.ts']);
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
@@ -45,6 +48,10 @@ const problems = [];
 for (const file of files) {
   const lines = readFileSync(file, 'utf8').split('\n');
   lines.forEach((line, index) => {
+    for (const host of REAL_AI_HOSTS) {
+      if (line.includes(host))
+        problems.push(`${file}:${index + 1}: real AI API host: ${line.trim()}`);
+    }
     for (const rule of RULES) {
       if (rule.pattern.test(line))
         problems.push(`${file}:${index + 1}: ${rule.name}: ${line.trim()}`);
