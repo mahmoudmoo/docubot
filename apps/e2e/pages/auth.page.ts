@@ -16,7 +16,7 @@ const COPY = {
     logOut: 'Log out',
     invalidCredentials: 'The email or password is incorrect.',
     showPassword: 'Show password',
-    onboardingTitle: 'Set up your assistant',
+    onboardingTitle: 'Tell us about your business',
     dashboardTitle: 'Dashboard',
   },
   ar: {
@@ -31,7 +31,7 @@ const COPY = {
     logOut: 'تسجيل الخروج',
     invalidCredentials: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     showPassword: 'إظهار كلمة المرور',
-    onboardingTitle: 'جهّز مساعدك',
+    onboardingTitle: 'حدّثنا عن نشاطك التجاري',
     dashboardTitle: 'لوحة التحكم',
   },
 } as const;

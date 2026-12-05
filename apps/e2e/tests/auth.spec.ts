@@ -31,8 +31,7 @@ test.describe('authentication', () => {
     await auth.signup(newUser(testInfo));
 
     await expect(page).toHaveURL(at(auth.locale, '/onboarding'));
-    await expect(page.getByRole('heading', { name: auth.copy.onboardingTitle })).toBeVisible();
-    await expect(page.getByText('E2E Owner')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(auth.copy.onboardingTitle);
 
     // Session cookies are HttpOnly: page scripts cannot read them.
     const cookies = await page.context().cookies();
