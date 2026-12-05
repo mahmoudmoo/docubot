@@ -1,3 +1,7 @@
 import { node } from '@docubot/config/eslint/node';
 
-export default node({ tsconfigRootDir: import.meta.dirname });
+export default [
+  // Output of `prisma generate`.
+  { ignores: ['src/generated/**'] },
+  ...node({ tsconfigRootDir: import.meta.dirname }),
+];

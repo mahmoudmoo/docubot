@@ -1,0 +1,229 @@
+// DocuBot MVP data model. ER diagram: docs/ARCHITECTURE.md.
+//
+// Multi-tenancy: every table that holds a customer's data carries `workspaceId`
+// (Document, Chunk, Bot, Conversation, Message) so each query can be scoped by the
+// authenticated user's workspace without joins (Engineering Standards §10).
+// The connection URL lives in prisma.config.ts (Prisma 7).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  // Extensionless relative imports: resolved by Node (CJS), tsc and Jest alike.
+  importFileExtension = ""
+  previewFeatures     = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum DefaultLanguage {
+  AUTO
+  AR
+  EN
+}
+
+enum Language {
+  AR
+  EN
+}
+
+enum FallbackMode {
+  ASK_EMAIL
+  SAY_ONLY
+}
+
+enum DocumentType {
+  PDF
+  DOCX
+  TXT
+  MD
+  TEXT
+}
+
+enum DocumentStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum ConversationSource {
+  PLAYGROUND
+  WIDGET
+}
+
+enum ConversationStatus {
+  ANSWERED
+  UNANSWERED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum Feedback {
+  NONE
+  UP
+  DOWN
+}
+
+model User {
+  id            String         @id @default(cuid(2))
+  /// Always stored lower-cased (enforced by a CHECK constraint) so uniqueness is case-insensitive.
+  email         String         @unique
+  passwordHash  String
+  name          String
+  workspace     Workspace?
+  refreshTokens RefreshToken[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Workspace {
+  id                    String          @id @default(cuid(2))
+  name                  String?
+  website               String?
+  defaultLanguage       DefaultLanguage @default(AUTO)
+  fallbackMode          FallbackMode    @default(ASK_EMAIL)
+  /// Onboarding wizard step, 1–4 (CHECK constraint).
+  onboardingStep        Int             @default(1)
+  onboardingCompletedAt DateTime?
+  /// One workspace per user in the MVP.
+  ownerId               String          @unique
+  owner                 User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  documents             Document[]
+  chunks                Chunk[]
+  bot                   Bot?
+  conversations         Conversation[]
+  messages              Message[]
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
+
+/// Opaque refresh tokens are stored only as a hash so a database leak cannot be replayed.
+model RefreshToken {
+  id           String    @id @default(cuid(2))
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  /// Id of the token that replaced this one on rotation (reuse detection).
+  replacedById String?
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Document {
+  id          String         @id @default(cuid(2))
+  workspaceId String
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  type        DocumentType
+  status      DocumentStatus @default(PROCESSING)
+  /// Extracted plain text.
+  content     String
+  sizeBytes   Int
+  chunkCount  Int            @default(0)
+  error       String?
+  chunks      Chunk[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+/// Rows are written through VectorRepository (raw SQL) because Prisma cannot set `vector` columns.
+/// The HNSW cosine index on `embedding` is created in a raw-SQL migration: Prisma has no
+/// `Hnsw` index type, so `prisma migrate dev` proposes `DROP INDEX "Chunk_embedding_hnsw_idx"`
+/// in every new migration — delete that line before committing (an integration test fails if
+/// the index is missing).
+model Chunk {
+  id          String                     @id @default(cuid(2))
+  documentId  String
+  document    Document                   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  index       Int
+  content     String
+  tokenCount  Int
+  embedding   Unsupported("vector(768)")
+  createdAt   DateTime                   @default(now())
+  updatedAt   DateTime                   @updatedAt
+
+  @@unique([documentId, index])
+  @@index([workspaceId])
+}
+
+model Bot {
+  id                  String         @id @default(cuid(2))
+  workspaceId         String         @unique
+  workspace           Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Public widget identifier (`bot_` + 16 chars). Not a secret: it is embedded in customer sites.
+  publicKey           String         @unique
+  name                String
+  welcomeMessage      String
+  /// Hex colour, e.g. #4F46E5.
+  color               String
+  suggestedQuestions  String[]
+  allowedDomains      String[]
+  similarityThreshold Float          @default(0.7)
+  conversations       Conversation[]
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+}
+
+model Conversation {
+  id                  String             @id @default(cuid(2))
+  workspaceId         String
+  workspace           Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  botId               String
+  bot                 Bot                @relation(fields: [botId], references: [id], onDelete: Cascade)
+  /// Human-friendly number shown in the dashboard (#1042), unique per workspace.
+  number              Int
+  source              ConversationSource
+  visitorId           String?
+  language            Language?
+  status              ConversationStatus @default(ANSWERED)
+  hasNegativeFeedback Boolean            @default(false)
+  leadEmail           String?
+  lastMessageAt       DateTime           @default(now())
+  messages            Message[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@unique([workspaceId, number])
+  @@index([workspaceId, lastMessageAt(sort: Desc)])
+  @@index([botId])
+}
+
+model Message {
+  id             String       @id @default(cuid(2))
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// Denormalised tenant column so message queries can be scoped without a join.
+  workspaceId    String
+  workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  language       Language?
+  fallback       Boolean      @default(false)
+  /// Array of { documentId, documentName, chunkId, score }.
+  sources        Json         @default("[]")
+  /// Top-k retrieval debug info (playground only).
+  retrieval      Json?
+  feedback       Feedback     @default(NONE)
+  latencyMs      Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([conversationId, createdAt])
+  @@index([workspaceId])
+}

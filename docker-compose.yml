@@ -1,0 +1,43 @@
+# Local databases for development and integration tests.
+# Credentials are throwaway local defaults (also in .env.example), never used outside this machine.
+name: docubot
+
+services:
+  # Development database: `pnpm db:up`, then `pnpm db:migrate && pnpm db:seed`.
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: docubot
+      POSTGRES_PASSWORD: docubot
+      POSTGRES_DB: docubot
+    ports:
+      - '5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U docubot -d docubot']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Disposable database for running integration tests against a fixed port
+  # (set TEST_DATABASE_URL to use it instead of a Testcontainers instance).
+  # No volume on purpose: every `docker compose up` starts empty.
+  db-test:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: docubot
+      POSTGRES_PASSWORD: docubot
+      POSTGRES_DB: docubot_test
+    ports:
+      - '5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U docubot -d docubot_test']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:

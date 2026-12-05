@@ -6,5 +6,5 @@
     "baseUrl": ".",
     "types": ["node", "jest"]
   },
-  "include": ["src", "test", "package.json"]
+  "include": ["src", "test", "prisma", "prisma.config.ts", "package.json"]
 }

@@ -7,3 +7,4 @@ pnpm-lock.yaml
 **/.turbo
 **/next-env.d.ts
 docs/design
+**/src/generated
