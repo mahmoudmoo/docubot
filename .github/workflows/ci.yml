@@ -145,7 +145,12 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium and its system dependencies
         run: pnpm --filter @docubot/e2e exec playwright install --with-deps chromium
-      # Migrations + seed are added here once the database lands (DOC-3 / DOC-5).
+      # Same path as production: apply the committed migrations, then seed the Smile Care demo.
+      - name: Migrate and seed the database
+        run: pnpm db:migrate && pnpm db:seed
+        env:
+          # Random per run; only valid for this throwaway CI database.
+          SEED_OWNER_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}-seed
       # `pnpm test:e2e` builds api + web, Playwright starts both and runs the en + ar projects.
       - run: pnpm test:e2e
       - name: Upload Playwright report and traces
