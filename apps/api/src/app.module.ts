@@ -11,6 +11,7 @@ import { AppConfigService } from './config/app-config.service';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { HealthModule } from './health/health.module';
     AiModule,
     HealthModule,
     AuthModule,
+    WorkspacesModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
