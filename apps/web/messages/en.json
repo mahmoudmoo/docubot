@@ -54,7 +54,54 @@
     }
   },
   "onboarding": {
-    "title": "Set up your assistant"
+    "title": "Set up your assistant",
+    "progress": "Setup progress",
+    "loading": "Loading",
+    "loadError": "We could not load your setup.",
+    "retry": "Try again",
+    "logout": "Log out",
+    "back": "Back",
+    "continue": "Continue",
+    "finish": "Finish",
+    "comingSoon": "This step is coming soon. You can continue for now.",
+    "steps": {
+      "business": {
+        "pill": "Business",
+        "title": "Tell us about your business"
+      },
+      "documents": {
+        "pill": "Documents",
+        "title": "Add your documents"
+      },
+      "bot": {
+        "pill": "Bot",
+        "title": "Customize your bot"
+      },
+      "install": {
+        "pill": "Install",
+        "title": "Install on your website"
+      }
+    },
+    "business": {
+      "nameLabel": "Company name",
+      "websiteLabel": "Website",
+      "websiteHint": "Just the domain, for example smilecare.example.",
+      "languageLabel": "Default answer language",
+      "languages": {
+        "AUTO": "Auto — reply in the customer's language",
+        "AR": "Arabic",
+        "EN": "English"
+      }
+    },
+    "validation": {
+      "invalid": "Check this field.",
+      "workspaceNameTooShort": "Enter at least 2 characters.",
+      "workspaceNameTooLong": "Use at most 100 characters.",
+      "websiteInvalid": "Enter a valid domain, for example smilecare.example."
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again."
+    }
   },
   "dashboard": {
     "title": "Dashboard"

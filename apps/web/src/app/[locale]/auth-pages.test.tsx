@@ -5,7 +5,7 @@ import { renderWithIntl } from '@/test/render';
 
 import DashboardPage from './dashboard/page';
 import LoginPage, { generateMetadata as loginMetadata } from './login/page';
-import OnboardingPage from './onboarding/page';
+import OnboardingPage, { generateMetadata as onboardingMetadata } from './onboarding/page';
 import SignupPage, { generateMetadata as signupMetadata } from './signup/page';
 
 vi.mock('@/components/language-switcher', () => ({
@@ -17,6 +17,9 @@ vi.mock('@/components/auth/signup-form', () => ({
 vi.mock('@/components/auth/login-form', () => ({ LoginForm: () => <form aria-label="login" /> }));
 vi.mock('@/components/auth/session-placeholder', () => ({
   SessionPlaceholder: ({ title }: { title: string }) => <h1>{title}</h1>,
+}));
+vi.mock('@/components/onboarding/onboarding-wizard', () => ({
+  OnboardingWizard: () => <h1>wizard</h1>,
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -71,12 +74,18 @@ describe('auth pages', () => {
     });
   });
 
-  it('titles the protected placeholders', () => {
+  it('renders the onboarding wizard and the dashboard placeholder', () => {
     const { unmount } = renderWithIntl(<OnboardingPage />, 'en');
-    expect(screen.getByRole('heading', { name: 'Set up your assistant' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'wizard' })).toBeInTheDocument();
     unmount();
 
     renderWithIntl(<DashboardPage />, 'ar');
     expect(screen.getByRole('heading', { name: 'لوحة التحكم' })).toBeInTheDocument();
+  });
+
+  it('titles the onboarding page per locale', async () => {
+    await expect(onboardingMetadata(params('ar'))).resolves.toEqual({
+      title: 'ar:title · DocuBot',
+    });
   });
 });
