@@ -59,6 +59,7 @@ packages/
   config/   Shared tsconfig, ESLint and Prettier presets
 docs/
   ENGINEERING.md   Engineering standards — read before contributing
+  ci.md            CI jobs, branch protection, and how to reproduce each check locally
   design/          Approved UI prototype screenshots
 ```
 
@@ -66,4 +67,5 @@ docs/
 
 One Linear issue = one branch = one PR. Commits follow Conventional Commits (enforced by a commit-msg hook),
 and every PR uses the [template](.github/pull_request_template.md). See
-[docs/ENGINEERING.md](docs/ENGINEERING.md) for the full workflow, testing policy and Definition of Done.
+[docs/ENGINEERING.md](docs/ENGINEERING.md) for the full workflow, testing policy and Definition of Done,
+and [docs/ci.md](docs/ci.md) for the CI gates every PR must pass.
