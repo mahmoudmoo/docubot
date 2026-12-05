@@ -106,3 +106,5 @@ EOF
 
 When you add, rename or remove a CI job, update the `checks` list above and re-run the command —
 a renamed job would otherwise leave a required check that never reports, blocking every PR.
+
+Screenshots of the applied settings as of DOC-2: [rules](ci/branch-protection-rules.jpg), [required checks](ci/branch-protection-required-checks.jpg).
