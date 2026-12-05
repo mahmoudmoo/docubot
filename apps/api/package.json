@@ -41,7 +41,7 @@
   "devDependencies": {
     "@docubot/config": "workspace:^",
     "@nestjs/cli": "^11",
-    "@nestjs/schematics": "^11",
+    "@nestjs/schematics": "^12",
     "@nestjs/testing": "^11",
     "@swc/core": "^1.16.30",
     "@swc/jest": "^0.2.39",
