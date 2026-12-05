@@ -38,7 +38,7 @@ describe('Knowledge base page', () => {
     const table = await screen.findByRole('region', { name: 'Documents' });
     expect(within(table).getByText('faq.txt')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Drop files here or click to upload' }),
+      screen.queryByRole('button', { name: /Drop files here or click to upload/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -46,9 +46,9 @@ describe('Knowledge base page', () => {
     server.use(...fakeDocumentsApi().handlers);
     renderWithIntl(<Page />);
 
-    const zone = await screen.findByRole('button', { name: 'Drop files here or click to upload' });
-    expect(zone).toHaveAccessibleDescription(
-      'No documents yet — upload your FAQs, price lists or policies. PDF, DOCX, TXT or MD — up to 4 MB each.',
+    const zone = await screen.findByRole('button', { name: /Drop files here or click to upload/ });
+    expect(zone).toHaveAccessibleName(
+      'No documents yet — upload your FAQs, price lists or policies. Drop files here or click to upload PDF, DOCX, TXT or MD — up to 4 MB each.',
     );
     const input = screen.getByLabelText<HTMLInputElement>('Upload files', { selector: 'input' });
     const click = vi.spyOn(input, 'click');

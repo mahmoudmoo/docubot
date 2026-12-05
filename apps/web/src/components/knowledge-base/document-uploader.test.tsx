@@ -28,7 +28,7 @@ function Harness({ showDropzone = true }: { showDropzone?: boolean }) {
 const txt = (name: string, size = 10) =>
   new File(['x'.repeat(size)], name, { type: name.endsWith('.txt') ? 'text/plain' : '' });
 
-const zone = () => screen.getByRole('button', { name: 'Drop files here or click to upload' });
+const zone = () => screen.getByRole('button', { name: /^Drop files here or click to upload/ });
 function fileInput(): HTMLInputElement {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');
   if (!input) throw new Error('file input not rendered');
@@ -67,7 +67,9 @@ describe('DocumentUploader', () => {
     const click = vi.spyOn(fileInput(), 'click');
     await userEvent.click(zone());
     expect(click).toHaveBeenCalledTimes(1);
-    expect(zone()).toHaveAccessibleDescription('PDF, DOCX, TXT or MD — up to 4 MB each.');
+    expect(zone()).toHaveAccessibleName(
+      'Drop files here or click to upload PDF, DOCX, TXT or MD — up to 4 MB each.',
+    );
     expect(fileInput()).toHaveAttribute('accept', expect.stringContaining('.docx'));
   });
 
@@ -126,7 +128,7 @@ describe('DocumentUploader', () => {
       await screen.findByText('logo.png: الملفات المدعومة هي PDF وDOCX وTXT وMD فقط.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'أفلت الملفات هنا أو انقر للرفع' }),
+      screen.getByRole('button', { name: /^أفلت الملفات هنا أو انقر للرفع/ }),
     ).toBeInTheDocument();
   });
 

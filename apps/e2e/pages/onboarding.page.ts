@@ -5,7 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 const COPY = {
   en: {
     businessTitle: 'Tell us about your business',
-    documentsTitle: 'Add your documents',
+    documentsTitle: 'Upload your first documents',
     name: 'Company name',
     website: 'Website',
     language: 'Default answer language',
@@ -19,7 +19,7 @@ const COPY = {
   },
   ar: {
     businessTitle: 'حدّثنا عن نشاطك التجاري',
-    documentsTitle: 'أضف مستنداتك',
+    documentsTitle: 'ارفع مستنداتك الأولى',
     name: 'اسم الشركة',
     website: 'الموقع الإلكتروني',
     language: 'لغة الإجابة الافتراضية',

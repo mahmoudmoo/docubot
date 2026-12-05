@@ -2,7 +2,7 @@
 
 import { Inbox, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type DragEvent, type KeyboardEvent, useId, useState } from 'react';
+import { type DragEvent, type KeyboardEvent, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 import { UPLOAD_ACCEPT } from '@docubot/shared';
@@ -11,7 +11,8 @@ import { type DocumentUpload, MAX_DOCUMENT_MB, type UploadItem } from './use-doc
 
 /**
  * Dashed drop target that is also a keyboard-operable button: Enter or Space opens the file
- * picker, so the upload never depends on a mouse.
+ * picker, so the upload never depends on a mouse. Its accessible name is all of its visible text
+ * (prompt, limits, and the empty-state message when present).
  */
 export function UploadDropzone({
   upload,
@@ -22,9 +23,6 @@ export function UploadDropzone({
   emptyMessage?: string | undefined;
 }) {
   const t = useTranslations('kb.uploader');
-  const promptId = useId();
-  const hintId = useId();
-  const emptyId = useId();
   const [dragging, setDragging] = useState(false);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -48,8 +46,6 @@ export function UploadDropzone({
     <div
       role="button"
       tabIndex={0}
-      aria-labelledby={promptId}
-      aria-describedby={emptyMessage ? `${emptyId} ${hintId}` : hintId}
       onClick={upload.openPicker}
       onKeyDown={onKeyDown}
       onDragOver={onDragOver}
@@ -64,17 +60,9 @@ export function UploadDropzone({
       )}
     >
       <Icon className="text-foreground size-6" aria-hidden="true" />
-      {emptyMessage ? (
-        <p id={emptyId} className="font-semibold">
-          {emptyMessage}
-        </p>
-      ) : null}
-      <p id={promptId} className="text-sm font-medium">
-        {t('dropzone')}
-      </p>
-      <p id={hintId} className="text-muted-foreground text-xs">
-        {t('hint', { maxMb: MAX_DOCUMENT_MB })}
-      </p>
+      {emptyMessage ? <p className="font-semibold">{emptyMessage}</p> : null}
+      <p className="text-sm font-medium">{t('dropzone')}</p>
+      <p className="text-muted-foreground text-xs">{t('hint', { maxMb: MAX_DOCUMENT_MB })}</p>
     </div>
   );
 }
