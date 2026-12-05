@@ -10,7 +10,9 @@ import { ZodValidationPipe } from './common/pipes/zod-validation.pipe';
 import { AppConfigService } from './config/app-config.service';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
+import { DocumentsModule } from './documents/documents.module';
 import { HealthModule } from './health/health.module';
+import { QueueModule } from './queue/queue.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
@@ -23,9 +25,11 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     }),
     DatabaseModule,
     AiModule,
+    QueueModule,
     HealthModule,
     AuthModule,
     WorkspacesModule,
+    DocumentsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
