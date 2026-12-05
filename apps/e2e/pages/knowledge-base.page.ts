@@ -8,6 +8,10 @@ export const DOCUMENT_FIXTURES = fileURLToPath(
   new URL('../../api/test/fixtures/documents/', import.meta.url),
 );
 
+/** File names in messages are wrapped in bidi isolates (U+2068 ... U+2069), as the app does. */
+const isolate = (name: string) =>
+  `${String.fromCodePoint(0x2068)}${name}${String.fromCodePoint(0x2069)}`;
+
 /** UI copy the specs rely on, per locale (mirrors apps/web/messages `kb`). */
 const COPY = {
   en: {
@@ -18,7 +22,8 @@ const COPY = {
     dropzone: 'Drop files here or click to upload',
     processing: 'Processing',
     ready: 'Ready',
-    unsupported: (name: string) => `${name}: only PDF, DOCX, TXT and MD files are supported.`,
+    unsupported: (name: string) =>
+      `${isolate(name)}: only PDF, DOCX, TXT and MD files are supported.`,
   },
   ar: {
     title: 'قاعدة المعرفة',
@@ -28,7 +33,7 @@ const COPY = {
     dropzone: 'أفلت الملفات هنا أو انقر للرفع',
     processing: 'قيد المعالجة',
     ready: 'جاهز',
-    unsupported: (name: string) => `${name}: الملفات المدعومة هي PDF وDOCX وTXT وMD فقط.`,
+    unsupported: (name: string) => `${isolate(name)}: الملفات المدعومة هي PDF وDOCX وTXT وMD فقط.`,
   },
 } as const;
 

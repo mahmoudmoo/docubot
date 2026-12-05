@@ -37,7 +37,7 @@ describe('DocumentsStep', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /^Drop files here or click to upload/ }),
+      screen.getByRole('button', { name: 'Drop files here or click to upload' }),
     ).toBeInTheDocument();
     await waitFor(() => {
       expect(setCanContinue).toHaveBeenLastCalledWith(false);

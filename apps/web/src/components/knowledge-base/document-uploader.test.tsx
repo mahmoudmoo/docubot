@@ -10,7 +10,7 @@ import { renderWithIntl } from '@/test/render';
 import { MAX_DOCUMENT_BYTES } from '@docubot/shared';
 
 import { DocumentUploader } from './document-uploader';
-import { useDocumentUpload, validateFile } from './use-document-upload';
+import { isolateDirection, useDocumentUpload, validateFile } from './use-document-upload';
 import { DOCUMENTS_QUERY_KEY } from './use-documents';
 
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
@@ -46,6 +46,15 @@ describe('validateFile', () => {
     const big = txt('big.txt');
     Object.defineProperty(big, 'size', { value: MAX_DOCUMENT_BYTES + 1 });
     expect(validateFile(big)).toBe('FILE_TOO_LARGE');
+  });
+});
+
+describe('isolateDirection', () => {
+  it('wraps text in first-strong / pop directional isolates', () => {
+    const wrapped = isolateDirection('a.pdf');
+    expect(wrapped.codePointAt(0)).toBe(0x2068);
+    expect(wrapped.slice(1, -1)).toBe('a.pdf');
+    expect(wrapped.codePointAt(wrapped.length - 1)).toBe(0x2069);
   });
 });
 
@@ -114,9 +123,13 @@ describe('DocumentUploader', () => {
     });
 
     expect(
-      await screen.findByText('logo.png: only PDF, DOCX, TXT and MD files are supported.'),
+      await screen.findByText(
+        `${isolateDirection('logo.png')}: only PDF, DOCX, TXT and MD files are supported.`,
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText('big.txt is larger than 4 MB.')).toBeInTheDocument();
+    expect(
+      screen.getByText(`${isolateDirection('big.txt')} is larger than 4 MB.`),
+    ).toBeInTheDocument();
     expect(upload).not.toHaveBeenCalled();
   });
 
@@ -125,7 +138,9 @@ describe('DocumentUploader', () => {
     // `accept` would filter the file out of userEvent.upload; fire the change directly.
     fireEvent.change(fileInput(), { target: { files: [txt('logo.png')] } });
     expect(
-      await screen.findByText('logo.png: الملفات المدعومة هي PDF وDOCX وTXT وMD فقط.'),
+      await screen.findByText(
+        `${isolateDirection('logo.png')}: الملفات المدعومة هي PDF وDOCX وTXT وMD فقط.`,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /^أفلت الملفات هنا أو انقر للرفع/ }),
@@ -135,18 +150,18 @@ describe('DocumentUploader', () => {
   it.each([
     [
       new ApiRequestError(415, 'UNSUPPORTED_FILE_TYPE', 'x'),
-      'a.txt: only PDF, DOCX, TXT and MD files are supported.',
+      `${isolateDirection('a.txt')}: only PDF, DOCX, TXT and MD files are supported.`,
     ],
-    [new ApiRequestError(413, 'UNKNOWN', 'x'), 'a.txt is larger than 4 MB.'],
+    [new ApiRequestError(413, 'UNKNOWN', 'x'), `${isolateDirection('a.txt')} is larger than 4 MB.`],
     [
       new ApiRequestError(409, 'DOCUMENT_LIMIT_REACHED', 'x'),
-      'a.txt: you have reached the limit of 20 documents.',
+      `${isolateDirection('a.txt')}: you have reached the limit of 20 documents.`,
     ],
     [
       new ApiRequestError(500, 'INTERNAL_ERROR', 'x'),
-      'a.txt could not be uploaded. Please try again.',
+      `${isolateDirection('a.txt')} could not be uploaded. Please try again.`,
     ],
-    [new Error('boom'), 'a.txt could not be uploaded. Please try again.'],
+    [new Error('boom'), `${isolateDirection('a.txt')} could not be uploaded. Please try again.`],
   ])('translates a failed upload (%s)', async (error, message) => {
     upload.mockRejectedValue(error);
     renderWithIntl(<Harness />);

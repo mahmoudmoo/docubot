@@ -44,6 +44,18 @@ function errorCodeOf(error: unknown): UploadErrorCode | null {
     : null;
 }
 
+const FIRST_STRONG_ISOLATE = String.fromCodePoint(0x2068);
+const POP_DIRECTIONAL_ISOLATE = String.fromCodePoint(0x2069);
+
+/**
+ * Wraps a file name in Unicode directional isolates. Without them a Latin name such as
+ * `09-report.png` inside an Arabic sentence is reordered by the bidi algorithm and reads as
+ * `report.png-09`.
+ */
+export function isolateDirection(text: string): string {
+  return `${FIRST_STRONG_ISOLATE}${text}${POP_DIRECTIONAL_ISOLATE}`;
+}
+
 export interface UploadItem {
   key: string;
   name: string;
@@ -80,10 +92,12 @@ export function useDocumentUpload(): DocumentUpload {
   const [items, setItems] = useState<UploadItem[]>([]);
 
   const describe = useCallback(
-    (code: UploadErrorCode | null, name: string) =>
-      code === null
+    (code: UploadErrorCode | null, fileName: string) => {
+      const name = isolateDirection(fileName);
+      return code === null
         ? t('generic', { name })
-        : t(code, { name, maxMb: MAX_DOCUMENT_MB, max: MAX_DOCUMENTS_PER_WORKSPACE }),
+        : t(code, { name, maxMb: MAX_DOCUMENT_MB, max: MAX_DOCUMENTS_PER_WORKSPACE });
+    },
     [t],
   );
 

@@ -39,7 +39,8 @@ export function DocumentsStep({ formId, onContinue, setCanContinue }: StepProps)
       <p className="text-muted-foreground -mt-2 text-sm">
         {t('intro', { maxMb: MAX_DOCUMENT_MB })}
       </p>
-      <DocumentUploader upload={upload} />
+      {/* The intro above already states the accepted types and size limit. */}
+      <DocumentUploader upload={upload} showHint={false} />
       {count > 0 ? (
         <ul aria-label={t('listLabel')} className="flex flex-col gap-2">
           {documents.data?.map((document) => (

@@ -102,13 +102,17 @@ The Nest app runs as a single Vercel Function (zero-config NestJS: `src/main.ts`
 Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
 
 - **Request body limit: 4.5 MB** per request (Vercel platform limit; bigger bodies get `413` before Nest
-  sees them). DOC-10 uploads must stay below it — cap uploads at ~4 MB, or upload to object storage directly.
+  sees them). Document uploads (DOC-10) are therefore capped at **4 MB per file** (`MAX_DOCUMENT_BYTES`,
+  checked by the dashboard and the API) and the dashboard sends one file per request. Raising the limit means
+  uploading to object storage directly instead of through the function.
 - **Response duration:** Hobby functions run up to 300 s with Fluid compute; SSE answers (DOC-13) must
   finish well within that.
 - **No in-memory state across requests.** Instances are reused (Fluid compute) but can disappear at any
   time and run in parallel. Rate limits, sessions and caches must live in Postgres or cookies.
 - **Database connections:** use the Neon **pooled** URL (`DATABASE_URL`). Each instance keeps a small `pg`
   pool; PgBouncer on Neon's side absorbs many concurrent instances. Migrations need the direct URL.
+- **Background jobs (pg-boss):** the API only _publishes_ jobs (no supervisor, no cron, a 2-connection pool
+  over `DATABASE_URL`). pg-boss creates its own `pgboss` schema on the first enqueue; no extra variable.
 - **Cold starts:** the first request after idle boots Nest (~1–2 s).
 
 ## Sessions across two Vercel projects

@@ -17,10 +17,13 @@ import { type DocumentUpload, MAX_DOCUMENT_MB, type UploadItem } from './use-doc
 export function UploadDropzone({
   upload,
   emptyMessage,
+  showHint = true,
 }: {
   upload: DocumentUpload;
   /** Shown above the prompt when the zone doubles as an empty state. */
   emptyMessage?: string | undefined;
+  /** The accepted types and size limit; hide it when the surrounding copy already says so. */
+  showHint?: boolean;
 }) {
   const t = useTranslations('kb.uploader');
   const [dragging, setDragging] = useState(false);
@@ -62,7 +65,9 @@ export function UploadDropzone({
       <Icon className="text-foreground size-6" aria-hidden="true" />
       {emptyMessage ? <p className="font-semibold">{emptyMessage}</p> : null}
       <p className="text-sm font-medium">{t('dropzone')}</p>
-      <p className="text-muted-foreground text-xs">{t('hint', { maxMb: MAX_DOCUMENT_MB })}</p>
+      {showHint ? (
+        <p className="text-muted-foreground text-xs">{t('hint', { maxMb: MAX_DOCUMENT_MB })}</p>
+      ) : null}
     </div>
   );
 }
@@ -140,15 +145,19 @@ export function DocumentUploader({
   upload,
   showDropzone = true,
   emptyMessage,
+  showHint = true,
 }: {
   upload: DocumentUpload;
   showDropzone?: boolean;
   emptyMessage?: string | undefined;
+  showHint?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-3">
       <HiddenFileInput register={upload.registerInput} onChange={upload.onInputChange} />
-      {showDropzone ? <UploadDropzone upload={upload} emptyMessage={emptyMessage} /> : null}
+      {showDropzone ? (
+        <UploadDropzone upload={upload} emptyMessage={emptyMessage} showHint={showHint} />
+      ) : null}
       {upload.items.length > 0 ? <UploadStatus items={upload.items} /> : null}
     </div>
   );
