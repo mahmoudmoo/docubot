@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "^20",
-    "@commitlint/config-conventional": "^20",
+    "@commitlint/config-conventional": "^21",
     "@docubot/config": "workspace:^",
     "husky": "^9",
     "lint-staged": "^16",
