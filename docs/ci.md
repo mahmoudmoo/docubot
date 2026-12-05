@@ -10,6 +10,9 @@ checks** on `main`, so a PR cannot be merged while any of them is red, pending, 
 | `.github/workflows/pr-title.yml` | PR opened / edited / synchronized / (un)labelled | `pr-title`                                                                      |
 | `.github/workflows/codeql.yml`   | `pull_request`, push to `main`, weekly (Mon)     | `codeql`                                                                        |
 
+After CI succeeds on `main`, `.github/workflows/deploy.yml` releases that commit (not a PR check; see
+[deploy.md](deploy.md)).
+
 Shared settings:
 
 - **Concurrency:** one run per PR; a new push cancels the outdated run. Runs on `main` are never cancelled.

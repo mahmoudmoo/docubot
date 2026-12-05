@@ -1,8 +1,16 @@
 import { z } from 'zod';
 
+import { isValidCorsOrigin } from '../common/http/cors-origins';
+
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export const AI_PROVIDERS = ['fake', 'gemini'] as const;
 export type AiProviderName = (typeof AI_PROVIDERS)[number];
+
+/** A commit SHA or release tag; the character set keeps arbitrary text out of /health. */
+const BuildId = z
+  .string()
+  .trim()
+  .regex(/^[\w.+-]{1,64}$/, 'must be 1-64 letters, digits or . _ + -');
 
 /**
  * Every environment variable the API reads. Validated once at boot so a
@@ -21,11 +29,24 @@ export const EnvSchema = z
           .map((origin) => origin.trim())
           .filter((origin) => origin.length > 0),
       )
-      .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1)),
+      .pipe(
+        z
+          .array(
+            z.string().refine(isValidCorsOrigin, {
+              error:
+                'must be an http(s) origin; one "*" is allowed inside the first host label only',
+            }),
+          )
+          .min(1),
+      ),
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     // Optional here so the default can depend on NODE_ENV (see the refinement below).
     AI_PROVIDER: z.enum(AI_PROVIDERS).optional(),
+    // Build identifier reported by GET /health. The deploy workflow sets it to the deployed
+    // commit SHA; Vercel's own Git deployments (PR previews) expose VERCEL_GIT_COMMIT_SHA.
+    APP_VERSION: BuildId.optional(),
+    VERCEL_GIT_COMMIT_SHA: BuildId.optional(),
   })
   .superRefine((env, ctx) => {
     // Security: the fake provider answers anything with canned text and never checks
@@ -39,9 +60,11 @@ export const EnvSchema = z
       });
     }
   })
-  .transform(({ AI_PROVIDER, ...env }) => ({
+  .transform(({ AI_PROVIDER, APP_VERSION, VERCEL_GIT_COMMIT_SHA, ...env }) => ({
     ...env,
     AI_PROVIDER: AI_PROVIDER ?? ('fake' satisfies AiProviderName),
+    // Undefined locally: /health then falls back to the package version.
+    APP_VERSION: APP_VERSION ?? VERCEL_GIT_COMMIT_SHA,
   }));
 
 export type Env = z.infer<typeof EnvSchema>;

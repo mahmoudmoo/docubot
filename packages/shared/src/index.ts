@@ -1,2 +1,7 @@
-export { HealthResponseSchema, type HealthResponse } from './health';
+export {
+  HealthResponseSchema,
+  ReadinessResponseSchema,
+  type HealthResponse,
+  type ReadinessResponse,
+} from './health';
 export { ApiErrorSchema, ErrorCode, type ApiError } from './errors';

@@ -1,3 +1,6 @@
+// Must stay first: sets the env that ConfigModule validates when AppModule is loaded.
+import './app-env';
+
 import { Body, Controller, type INestApplication, Module, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -31,9 +34,10 @@ describe('API (integration)', () => {
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
-    process.env.CORS_ORIGINS = 'http://localhost:3000';
+    process.env.CORS_ORIGINS =
+      'http://localhost:3000, https://docubot-web-*-mahmoud-ashraf2.vercel.app';
+    process.env.APP_VERSION = 'int-test-sha';
     process.env.DATABASE_URL = 'postgresql://docubot:docubot@localhost:5432/docubot';
-
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule, EchoModule],
     }).compile();
@@ -50,7 +54,10 @@ describe('API (integration)', () => {
     it('returns 200 with the shared health contract', async () => {
       const res = await request(server()).get('/health').expect(200);
 
-      expect(HealthResponseSchema.parse(res.body)).toMatchObject({ status: 'ok' });
+      expect(HealthResponseSchema.parse(res.body)).toMatchObject({
+        status: 'ok',
+        version: 'int-test-sha',
+      });
     });
 
     it('sets a request id and security headers', async () => {
@@ -73,8 +80,19 @@ describe('API (integration)', () => {
       expect(res.headers['access-control-allow-origin']).toBe('http://localhost:3000');
     });
 
-    it('does not allow other origins', async () => {
-      const res = await request(server()).get('/health').set('Origin', 'https://evil.example');
+    it('allows a Vercel preview origin matching a wildcard entry', async () => {
+      const preview = 'https://docubot-web-git-feature-x-mahmoud-ashraf2.vercel.app';
+      const res = await request(server()).get('/health').set('Origin', preview).expect(200);
+
+      expect(res.headers['access-control-allow-origin']).toBe(preview);
+    });
+
+    it.each([
+      'https://evil.example',
+      'https://docubot-web-x-mahmoud-ashraf2.vercel.app.evil.example',
+      'https://evil.docubot-web-x-mahmoud-ashraf2.vercel.app',
+    ])('does not allow %s', async (origin) => {
+      const res = await request(server()).get('/health').set('Origin', origin);
 
       expect(res.headers['access-control-allow-origin']).toBeUndefined();
     });

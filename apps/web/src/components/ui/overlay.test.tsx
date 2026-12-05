@@ -150,7 +150,8 @@ describe('CodeBlock', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderWithIntl(<CodeBlock code="x" />);
     await user.click(screen.getByRole('button', { name: 'Copy' }));
-    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    // The label flips only after the awaited clipboard write resolves, so wait for it.
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(2500);
     });

@@ -14,6 +14,10 @@ export default defineConfig({
     seed: 'tsx prisma/seed.ts',
   },
   datasource: {
-    url: env('DATABASE_URL'),
+    // The CLI (migrate, studio) prefers DIRECT_URL: on Neon, DATABASE_URL is the PgBouncer pooled
+    // endpoint the app uses, and migrations need a direct session (advisory locks, DDL). This is
+    // Prisma 7's replacement for the schema's `directUrl`. Locally both are the same database, so
+    // DIRECT_URL is optional. The running API never reads it (see PrismaService).
+    url: process.env.DIRECT_URL ?? env('DATABASE_URL'),
   },
 });

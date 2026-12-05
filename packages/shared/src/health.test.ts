@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { HealthResponseSchema } from './health';
+import { HealthResponseSchema, ReadinessResponseSchema } from './health';
 
 describe('HealthResponseSchema', () => {
   it('accepts a valid health payload', () => {
@@ -28,5 +28,20 @@ describe('HealthResponseSchema', () => {
     ['a non-object', 'ok'],
   ])('rejects %s', (_label, payload) => {
     expect(HealthResponseSchema.safeParse(payload).success).toBe(false);
+  });
+});
+
+describe('ReadinessResponseSchema', () => {
+  it('accepts a ready payload', () => {
+    expect(ReadinessResponseSchema.parse({ status: 'ok', database: 'ok' })).toEqual({
+      status: 'ok',
+      database: 'ok',
+    });
+  });
+
+  it('rejects a database status other than ok', () => {
+    expect(ReadinessResponseSchema.safeParse({ status: 'ok', database: 'down' }).success).toBe(
+      false,
+    );
   });
 });

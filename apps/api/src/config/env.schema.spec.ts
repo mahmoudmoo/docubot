@@ -18,6 +18,7 @@ describe('validateEnv', () => {
       LOG_LEVEL: 'warn',
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/docubot',
       AI_PROVIDER: 'gemini',
+      APP_VERSION: undefined,
     });
   });
 
@@ -63,6 +64,40 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('APP_VERSION', () => {
+    const sha = '9ffba022330a7801676a3b550d8517300969d15e';
+
+    it('uses APP_VERSION when set', () => {
+      expect(
+        validateEnv({ ...validEnv, APP_VERSION: sha, VERCEL_GIT_COMMIT_SHA: 'other' }).APP_VERSION,
+      ).toBe(sha);
+    });
+
+    it("falls back to Vercel's VERCEL_GIT_COMMIT_SHA", () => {
+      expect(validateEnv({ ...validEnv, VERCEL_GIT_COMMIT_SHA: sha }).APP_VERSION).toBe(sha);
+    });
+
+    it('stays undefined when neither is set', () => {
+      expect(validateEnv(validEnv).APP_VERSION).toBeUndefined();
+    });
+
+    it.each(['', 'has spaces', '<script>', 'x'.repeat(65)])('rejects %j', (value) => {
+      expect(() => validateEnv({ ...validEnv, APP_VERSION: value })).toThrow(/APP_VERSION/);
+    });
+  });
+
+  it('accepts a Vercel preview wildcard in CORS_ORIGINS', () => {
+    const env = validateEnv({
+      ...validEnv,
+      CORS_ORIGINS: 'https://docubot-web.vercel.app,https://docubot-web-*-team.vercel.app',
+    });
+
+    expect(env.CORS_ORIGINS).toEqual([
+      'https://docubot-web.vercel.app',
+      'https://docubot-web-*-team.vercel.app',
+    ]);
+  });
+
   it('throws naming DATABASE_URL when it is missing', () => {
     const withoutDb: Partial<typeof validEnv> = { ...validEnv };
     delete withoutDb.DATABASE_URL;
@@ -82,6 +117,7 @@ describe('validateEnv', () => {
     ['API_PORT', { API_PORT: 'abc' }],
     ['CORS_ORIGINS', { CORS_ORIGINS: 'not-a-url' }],
     ['CORS_ORIGINS', { CORS_ORIGINS: ' , ' }],
+    ['CORS_ORIGINS', { CORS_ORIGINS: 'https://*.vercel.app' }],
     ['LOG_LEVEL', { LOG_LEVEL: 'verbose' }],
     ['NODE_ENV', { NODE_ENV: 'staging' }],
   ])('rejects an invalid %s', (name, override) => {

@@ -13,8 +13,10 @@ async function bootstrap(): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   configureApp(app);
-  // SIGTERM (Render deploys, Ctrl+C) runs onModuleDestroy hooks, e.g. closing the DB pool.
+  // SIGTERM (instance shutdown, Ctrl+C) runs onModuleDestroy hooks, e.g. closing the DB pool.
   app.enableShutdownHooks();
+  // On Vercel this file is the function entrypoint: the runtime intercepts listen() and routes
+  // requests to the app, so the same bootstrap serves local dev and serverless (docs/deploy.md).
   await app.listen(app.get(AppConfigService).get('API_PORT'));
 }
 

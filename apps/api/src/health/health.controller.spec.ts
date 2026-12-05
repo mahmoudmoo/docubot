@@ -4,15 +4,34 @@ import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
 
 describe('HealthController', () => {
-  it('returns what HealthService reports', async () => {
-    const report = { status: 'ok' as const, version: '9.9.9', uptime: 1 };
-    const check = jest.fn().mockReturnValue(report);
+  async function setup(): Promise<{
+    controller: HealthController;
+    check: jest.Mock;
+    ready: jest.Mock;
+  }> {
+    const check = jest.fn();
+    const ready = jest.fn();
     const moduleRef = await Test.createTestingModule({
       controllers: [HealthController],
-      providers: [{ provide: HealthService, useValue: { check } }],
+      providers: [{ provide: HealthService, useValue: { check, ready } }],
     }).compile();
+    return { controller: moduleRef.get(HealthController), check, ready };
+  }
 
-    expect(moduleRef.get(HealthController).check()).toBe(report);
+  it('returns what HealthService.check reports', async () => {
+    const { controller, check } = await setup();
+    const report = { status: 'ok' as const, version: '9.9.9', uptime: 1 };
+    check.mockReturnValue(report);
+
+    expect(controller.check()).toBe(report);
     expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns what HealthService.ready reports', async () => {
+    const { controller, ready } = await setup();
+    const report = { status: 'ok' as const, database: 'ok' as const };
+    ready.mockResolvedValue(report);
+
+    await expect(controller.ready()).resolves.toBe(report);
   });
 });

@@ -6,6 +6,10 @@ A business uploads its FAQs, price lists and policies; DocuBot turns them into a
 answers visitors **only from those documents**, cites its sources, and hands unanswered questions back to the
 owner as leads. The dashboard is bilingual (Arabic RTL / English LTR).
 
+**Live demo:** [docubot-web.vercel.app](https://docubot-web.vercel.app) · API health:
+[docubot-api.vercel.app/health](https://docubot-api.vercel.app/health) — deployed automatically after green CI
+on `main` ([docs/deploy.md](docs/deploy.md)).
+
 **Stack:** pnpm + Turborepo · NestJS 11 · Next.js 15 · Tailwind v4 + shadcn/ui · PostgreSQL + pgvector ·
 Zod · Jest / Vitest / Playwright. Full details in [docs/ENGINEERING.md](docs/ENGINEERING.md).
 
@@ -72,6 +76,7 @@ docs/
   ENGINEERING.md   Engineering standards — read before contributing
   ARCHITECTURE.md  Data model (ER diagram) and database conventions
   ci.md            CI jobs, branch protection, and how to reproduce each check locally
+  deploy.md        Vercel + Neon deployment, env vars, rollback and secret rotation
   design/          Approved UI prototype screenshots
 ```
 

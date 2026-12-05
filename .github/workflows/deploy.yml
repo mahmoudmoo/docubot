@@ -1,0 +1,115 @@
+# Continuous deployment: the only path to production (docs/deploy.md).
+# Runs after CI finished green on a push to main, migrates the Neon database, deploys the API and
+# then the web app to Vercel from the exact commit CI tested, and smoke-tests /health until it
+# reports that commit. Vercel's Git integration is switched off for main (vercel.json), so a red
+# CI never reaches production. PR previews still come from Vercel's Git integration.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Manual redeploy of main (e.g. after rotating a secret). Refused on any other branch below.
+  workflow_dispatch:
+
+# Least privilege: the job only reads the repo; Vercel and Neon are reached with their own secrets.
+permissions:
+  contents: read
+
+# Deploys run one at a time, in order, and are never cancelled half-way through a migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  VERCEL_TELEMETRY_DISABLED: '1'
+  API_URL: https://docubot-api.vercel.app
+  WEB_URL: https://docubot-web.vercel.app
+
+jobs:
+  deploy:
+    name: deploy
+    # Only a green CI run of a push to main in this repository (not a PR whose branch happens to be
+    # called main, not a fork), or a manual run on main.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Required reviewers / wait timers can be added on this environment (docs/deploy.md).
+    environment:
+      name: production
+      url: https://docubot-web.vercel.app
+    env:
+      # The commit CI tested — never "whatever main is now".
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: deploy
+
+      # Migrations run before the new code goes live, so they must stay backward compatible with
+      # the version still serving traffic (expand → migrate → contract, docs/deploy.md).
+      # DIRECT_URL (Neon's non-pooled endpoint) is only exposed to this step.
+      - name: Apply database migrations
+        run: pnpm --filter @docubot/api db:migrate
+        env:
+          NODE_ENV: production
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@68
+
+      - name: Deploy API
+        env:
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_API }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          rm -rf .vercel
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          # APP_VERSION is a runtime variable of this deployment only: /health reports it.
+          vercel deploy --prebuilt --prod --env APP_VERSION="$DEPLOY_SHA" --token="$VERCEL_TOKEN"
+
+      - name: Wait for /health to report this commit
+        run: node scripts/wait-for-health.mjs "$API_URL/health" "$DEPLOY_SHA"
+
+      # Proves the deployed API reaches Neon through the pooled DATABASE_URL (503 otherwise).
+      # Retries cover a cold Neon compute waking up.
+      - name: Check the API reaches the database
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 6 --retry-all-errors "$API_URL/health/ready"
+
+      - name: Deploy web
+        env:
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_WEB }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          rm -rf .vercel
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Smoke-test web
+        run: curl --fail --silent --show-error --location --retry 10 --retry-delay 6 --retry-all-errors --output /dev/null "$WEB_URL"
+
+      - name: Summary
+        if: ${{ success() }}
+        run: |
+          {
+            echo '## Deployed'
+            echo ''
+            echo "- Commit: \`$DEPLOY_SHA\`"
+            echo "- API: $API_URL/health"
+            echo "- Web: $WEB_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
