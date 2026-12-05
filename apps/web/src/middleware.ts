@@ -8,7 +8,15 @@ import { routing } from './i18n/routing';
 
 const intlMiddleware = createMiddleware(routing);
 
-const PROTECTED_PREFIXES = ['/dashboard', '/onboarding'];
+const PROTECTED_PREFIXES = [
+  '/dashboard',
+  '/onboarding',
+  '/knowledge-base',
+  '/playground',
+  '/conversations',
+  '/widget',
+  '/settings',
+];
 const GUEST_ONLY = ['/login', '/signup'];
 
 function startsWithSegment(path: string, prefix: string): boolean {
