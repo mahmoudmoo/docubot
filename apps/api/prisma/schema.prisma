@@ -227,3 +227,14 @@ model Message {
   @@index([conversationId, createdAt])
   @@index([workspaceId])
 }
+
+/// Fixed-window counters behind the auth rate limits (@nestjs/throttler storage). Kept in
+/// Postgres because the API runs as serverless instances that share no memory.
+model RateLimitBucket {
+  /// Throttler key: a SHA-256 of route + throttler name + client IP, never the raw IP.
+  key       String   @id
+  hits      Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

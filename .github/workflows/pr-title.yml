@@ -28,6 +28,7 @@ jobs:
           # Same scopes as commitlint.config.mjs.
           scopes: |
             api
+            auth
             db
             web
             widget

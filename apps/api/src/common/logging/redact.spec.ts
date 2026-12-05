@@ -53,4 +53,24 @@ describe('log redaction', () => {
     });
     expect(JSON.stringify(line)).not.toMatch(/hunter2|owner@example\.com/);
   });
+
+  it('redacts session tokens and password hashes (auth module)', () => {
+    const { logger, lines } = captureLogger();
+
+    logger.info({
+      passwordHash: '$argon2id$v=19$secret-hash',
+      cookies: { accessToken: 'jwt-value', refreshToken: 'refresh-value' },
+      req: { cookies: { access_token: 'jwt-value', refresh_token: 'refresh-value' } },
+      stored: { token: 'refresh-value', tokenHash: 'abc123', userId: 'u1' },
+    });
+
+    const line = lines()[0];
+    expect(line).toMatchObject({
+      passwordHash: REDACTED,
+      cookies: { accessToken: REDACTED, refreshToken: REDACTED },
+      req: { cookies: { access_token: REDACTED, refresh_token: REDACTED } },
+      stored: { token: REDACTED, tokenHash: REDACTED, userId: 'u1' },
+    });
+    expect(JSON.stringify(line)).not.toMatch(/jwt-value|refresh-value|secret-hash|abc123/);
+  });
 });

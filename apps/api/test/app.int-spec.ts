@@ -10,13 +10,15 @@ import { ApiErrorSchema, HealthResponseSchema } from '@docubot/shared';
 
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { Public } from '../src/auth/decorators/public.decorator';
 import { createZodDto } from '../src/common/validation/zod-dto';
 
 import type { App } from 'supertest/types';
 
 class EchoDto extends createZodDto(z.object({ name: z.string().min(1) })) {}
 
-/** Test-only route proving the global Zod pipe and error filter are wired. */
+/** Test-only route proving the global Zod pipe, error filter and guards are wired. */
+@Public()
 @Controller('__test')
 class EchoController {
   @Post('echo')
@@ -108,7 +110,11 @@ describe('API (integration)', () => {
     });
 
     it('returns 400 VALIDATION_ERROR for an invalid body', async () => {
-      const res = await request(server()).post('/__test/echo').send({ name: '' }).expect(400);
+      const res = await request(server())
+        .post('/__test/echo')
+        .set('Origin', 'http://localhost:3000')
+        .send({ name: '' })
+        .expect(400);
 
       expect(ApiErrorSchema.parse(res.body).error).toMatchObject({
         code: 'VALIDATION_ERROR',
@@ -119,10 +125,51 @@ describe('API (integration)', () => {
     it('accepts a valid body and strips unknown keys', async () => {
       const res = await request(server())
         .post('/__test/echo')
+        .set('Origin', 'http://localhost:3000')
         .send({ name: 'Mona', isAdmin: true })
         .expect(201);
 
       expect(res.body).toEqual({ name: 'Mona' });
+    });
+  });
+
+  describe('CSRF origin check', () => {
+    it.each([
+      ['without Origin or Referer', {}],
+      ['from a foreign origin', { Origin: 'https://evil.example' }],
+    ])('rejects a POST %s with 403', async (_case, headers) => {
+      const res = await request(server())
+        .post('/__test/echo')
+        .set(headers)
+        .send({ name: 'Mona' })
+        .expect(403);
+
+      expect(ApiErrorSchema.parse(res.body).error.code).toBe('FORBIDDEN');
+    });
+
+    it('accepts a POST whose Referer is an allowed origin', async () => {
+      await request(server())
+        .post('/__test/echo')
+        .set('Referer', 'http://localhost:3000/en/signup')
+        .send({ name: 'Mona' })
+        .expect(201);
+    });
+  });
+
+  describe('Swagger', () => {
+    it('serves the OpenAPI document with the auth endpoints outside production', async () => {
+      const res = await request(server()).get('/docs-json').expect(200);
+      const paths = Object.keys((res.body as { paths: Record<string, unknown> }).paths);
+
+      expect(paths).toEqual(
+        expect.arrayContaining([
+          '/auth/signup',
+          '/auth/login',
+          '/auth/refresh',
+          '/auth/logout',
+          '/auth/me',
+        ]),
+      );
     });
   });
 });

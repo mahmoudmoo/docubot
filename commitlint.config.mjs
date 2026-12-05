@@ -1,7 +1,8 @@
 /**
  * Conventional Commits, enforced by the Husky commit-msg hook.
  * Scopes map to workspaces/areas; `repo` covers root tooling, `config` covers packages/config,
- * `db` covers the Prisma schema, migrations and seed, `deploy` covers Vercel/Neon deployment.
+ * `auth` covers authentication across api and web, `db` covers the Prisma schema, migrations and
+ * seed, `deploy` covers Vercel/Neon deployment.
  * @type {import('@commitlint/types').UserConfig}
  */
 const config = {
@@ -12,6 +13,7 @@ const config = {
       'always',
       [
         'api',
+        'auth',
         'db',
         'web',
         'widget',

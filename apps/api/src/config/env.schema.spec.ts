@@ -1,4 +1,9 @@
-import { EnvSchema, validateEnv } from './env.schema';
+import { randomBytes } from 'node:crypto';
+
+import { EnvSchema, EXAMPLE_JWT_SECRET, validateEnv } from './env.schema';
+
+// Random per run: no signing secret is ever committed (gitleaks).
+const TEST_SECRET = randomBytes(32).toString('hex');
 
 const validEnv = {
   NODE_ENV: 'production',
@@ -7,6 +12,7 @@ const validEnv = {
   LOG_LEVEL: 'warn',
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/docubot',
   AI_PROVIDER: 'gemini',
+  JWT_ACCESS_SECRET: TEST_SECRET,
 };
 
 describe('validateEnv', () => {
@@ -19,6 +25,10 @@ describe('validateEnv', () => {
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/docubot',
       AI_PROVIDER: 'gemini',
       APP_VERSION: undefined,
+      JWT_ACCESS_SECRET: TEST_SECRET,
+      AUTH_RATE_LIMIT: 5,
+      AUTH_COOKIE_PATH_PREFIX: '/api',
+      TRUST_PROXY: false,
     });
   });
 
@@ -26,6 +36,7 @@ describe('validateEnv', () => {
     const env = validateEnv({
       CORS_ORIGINS: 'http://localhost:3000',
       DATABASE_URL: 'postgres://localhost/docubot',
+      JWT_ACCESS_SECRET: TEST_SECRET,
     });
 
     expect(env).toMatchObject({
@@ -83,6 +94,61 @@ describe('validateEnv', () => {
 
     it.each(['', 'has spaces', '<script>', 'x'.repeat(65)])('rejects %j', (value) => {
       expect(() => validateEnv({ ...validEnv, APP_VERSION: value })).toThrow(/APP_VERSION/);
+    });
+  });
+
+  describe('auth settings', () => {
+    it('requires JWT_ACCESS_SECRET with at least 32 characters', () => {
+      expect(() => validateEnv({ ...validEnv, JWT_ACCESS_SECRET: undefined })).toThrow(
+        /JWT_ACCESS_SECRET/,
+      );
+      expect(() => validateEnv({ ...validEnv, JWT_ACCESS_SECRET: 'x'.repeat(31) })).toThrow(
+        /JWT_ACCESS_SECRET: must be at least 32 characters/,
+      );
+    });
+
+    it('validates the optional previous secret used during rotation', () => {
+      expect(() => validateEnv({ ...validEnv, JWT_ACCESS_SECRET_PREVIOUS: 'short' })).toThrow(
+        /JWT_ACCESS_SECRET_PREVIOUS/,
+      );
+      expect(
+        validateEnv({ ...validEnv, JWT_ACCESS_SECRET_PREVIOUS: 'y'.repeat(32) })
+          .JWT_ACCESS_SECRET_PREVIOUS,
+      ).toBe('y'.repeat(32));
+    });
+
+    it('rejects the .env.example placeholder in production only', () => {
+      expect(() => validateEnv({ ...validEnv, JWT_ACCESS_SECRET: EXAMPLE_JWT_SECRET })).toThrow(
+        /JWT_ACCESS_SECRET: is the public .env.example placeholder/,
+      );
+      expect(
+        validateEnv({ ...validEnv, NODE_ENV: 'development', JWT_ACCESS_SECRET: EXAMPLE_JWT_SECRET })
+          .JWT_ACCESS_SECRET,
+      ).toBe(EXAMPLE_JWT_SECRET);
+    });
+
+    it('caps AUTH_RATE_LIMIT at 5 in production but lets tests raise it', () => {
+      expect(() => validateEnv({ ...validEnv, AUTH_RATE_LIMIT: '100' })).toThrow(/AUTH_RATE_LIMIT/);
+      expect(
+        validateEnv({ ...validEnv, NODE_ENV: 'test', AUTH_RATE_LIMIT: '100' }).AUTH_RATE_LIMIT,
+      ).toBe(100);
+    });
+
+    it.each(['', '/api', '/proxy/api'])('accepts the cookie path prefix %j', (prefix) => {
+      expect(
+        validateEnv({ ...validEnv, AUTH_COOKIE_PATH_PREFIX: prefix }).AUTH_COOKIE_PATH_PREFIX,
+      ).toBe(prefix);
+    });
+
+    it.each(['api', '/api/', '/a;b'])('rejects the cookie path prefix %j', (prefix) => {
+      expect(() => validateEnv({ ...validEnv, AUTH_COOKIE_PATH_PREFIX: prefix })).toThrow(
+        /AUTH_COOKIE_PATH_PREFIX/,
+      );
+    });
+
+    it('trusts proxy headers only on the Vercel runtime', () => {
+      expect(validateEnv({ ...validEnv, VERCEL: '1' }).TRUST_PROXY).toBe(true);
+      expect(validateEnv(validEnv).TRUST_PROXY).toBe(false);
     });
   });
 
