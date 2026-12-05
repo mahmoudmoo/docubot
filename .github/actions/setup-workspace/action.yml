@@ -1,0 +1,35 @@
+name: Setup workspace
+description: >
+  Installs pnpm (version from package.json `packageManager`) and Node (from .nvmrc) with the
+  pnpm store cached, installs dependencies from the lockfile, and restores the Turborepo
+  local cache for the calling job.
+
+inputs:
+  turbo-cache-key:
+    description: Prefix that keeps each job's Turborepo cache separate (usually the job id).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@v4
+
+    - name: Install Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    # Turborepo's local cache: unchanged packages replay their previous output instead of re-running.
+    - name: Restore Turborepo cache
+      uses: actions/cache@v4
+      with:
+        path: .turbo/cache
+        key: turbo-${{ runner.os }}-${{ inputs.turbo-cache-key }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-${{ inputs.turbo-cache-key }}-

@@ -1,0 +1,197 @@
+# Quality, test and security gates for every pull request and every push to main.
+# Every job below is a required status check on `main` (see docs/ci.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# One run per PR (or per ref on main). A new push to a PR cancels the outdated run;
+# runs on main are never cancelled so every merged commit gets a full result.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Least privilege: jobs only read the repo. PR CI needs no secrets, and runs from forks
+# get a read-only token and no secrets anyway.
+permissions:
+  contents: read
+
+env:
+  # Turborepo prints only failing task logs, keeping job logs short.
+  TURBO_OUTPUT_LOGS: errors-only
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  setup:
+    name: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Populates the pnpm store cache once so the parallel jobs below restore it instead of downloading.
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: setup
+
+  lint:
+    name: lint
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: lint
+      # `pnpm lint` = ESLint in every workspace (--max-warnings=0) followed by `prettier --check .`.
+      - run: pnpm lint
+
+  typecheck:
+    name: typecheck
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: typecheck
+      - run: pnpm typecheck
+
+  unit:
+    name: unit
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: unit
+      # Every workspace's `test` script runs with --coverage; Jest/Vitest exit non-zero below the
+      # thresholds in their configs (Standards §7), which fails this job.
+      - run: pnpm test
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '## Coverage'
+            echo ''
+            echo '| Workspace | Lines | Branches | Functions | Statements |'
+            echo '| --- | ---: | ---: | ---: | ---: |'
+            for f in apps/*/coverage/coverage-summary.json packages/*/coverage/coverage-summary.json; do
+              [ -f "$f" ] || continue
+              jq -r --arg ws "${f%/coverage/coverage-summary.json}" \
+                '.total | "| \($ws) | \(.lines.pct)% | \(.branches.pct)% | \(.functions.pct)% | \(.statements.pct)% |"' "$f"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            apps/*/coverage
+            packages/*/coverage
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration:
+    name: integration
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: integration
+      # Testcontainers uses the Docker daemon that ubuntu-latest runners provide.
+      - run: pnpm test:integration
+
+  e2e:
+    name: e2e
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: docubot
+          POSTGRES_PASSWORD: docubot
+          POSTGRES_DB: docubot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U docubot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway credentials of the CI-only service container above, not a secret.
+      DATABASE_URL: postgresql://docubot:docubot@localhost:5432/docubot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: e2e
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium and its system dependencies
+        run: pnpm --filter @docubot/e2e exec playwright install --with-deps chromium
+      # Migrations + seed are added here once the database lands (DOC-3 / DOC-5).
+      # `pnpm test:e2e` builds api + web, Playwright starts both and runs the en + ar projects.
+      - run: pnpm test:e2e
+      - name: Upload Playwright report and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+          retention-days: 14
+
+  build:
+    name: build
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: build
+      - run: pnpm build
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # gitleaks-action lists the PR's commits to scan only what the PR adds.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # gitleaks scans commit history, not just the checked-out tree.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Fails on any high or critical advisory in the lockfile (prod and dev dependencies).
+      - name: Dependency audit
+        run: pnpm audit --audit-level=high
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'

@@ -1,0 +1,47 @@
+# PR title = Conventional Commit + Linear id, e.g. `feat(api): add upload endpoint [DOC-10]`.
+# Squash merges use the PR title as the commit message on main, so this keeps main's history
+# conventional and traceable to Linear. Separate from ci.yml so editing a title re-checks only
+# the title instead of re-running the whole pipeline.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # Same scopes as commitlint.config.mjs.
+          scopes: |
+            api
+            web
+            widget
+            e2e
+            shared
+            config
+            ci
+            deps
+            docs
+            repo
+          requireScope: true
+          subjectPattern: '^.+ \[DOC-\d+\]$'
+          subjectPatternError: |
+            The subject "{subject}" of PR title "{title}" must end with the Linear issue id,
+            e.g. "feat(api): add upload endpoint [DOC-10]".
+          # Dependabot PRs (labelled `dependencies`) have no Linear issue.
+          ignoreLabels: |
+            dependencies
