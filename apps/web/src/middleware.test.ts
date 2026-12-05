@@ -32,16 +32,23 @@ describe('middleware', () => {
   });
 
   describe('auth gate', () => {
-    it.each(['/en/dashboard', '/ar/dashboard/kb', '/en/onboarding', '/ar/onboarding/2'])(
-      'redirects %s to the login page of its locale without session cookies',
-      (path) => {
-        const response = run(path);
-        const locale = path.split('/')[1];
+    it.each([
+      '/en/dashboard',
+      '/ar/dashboard/kb',
+      '/en/onboarding',
+      '/ar/onboarding/2',
+      '/en/knowledge-base',
+      '/ar/playground',
+      '/en/conversations',
+      '/ar/widget',
+      '/en/settings',
+    ])('redirects %s to the login page of its locale without session cookies', (path) => {
+      const response = run(path);
+      const locale = path.split('/')[1];
 
-        expect(response.status).toBe(307);
-        expect(location(response)).toBe(`http://localhost:3000/${locale}/login`);
-      },
-    );
+      expect(response.status).toBe(307);
+      expect(location(response)).toBe(`http://localhost:3000/${locale}/login`);
+    });
 
     it.each([{ access_token: 'jwt' }, { has_session: '1' }])(
       'lets a visitor with %o into the dashboard',

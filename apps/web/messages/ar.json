@@ -35,8 +35,6 @@
     "haveAccount": "لديك حساب بالفعل؟",
     "noAccount": "جديد على DocuBot؟",
     "createAnAccount": "أنشئ حسابًا",
-    "signedInAs": "مسجّل الدخول باسم {name}.",
-    "sessionErrorTitle": "تعذّر تحميل حسابك.",
     "validation": {
       "invalid": "راجع هذا الحقل.",
       "nameTooShort": "اكتب حرفين على الأقل.",
@@ -116,10 +114,35 @@
     "title": "المحادثات"
   },
   "widget": {
-    "title": "الأداة"
+    "title": "الأداة والتركيب"
   },
   "settings": {
     "title": "الإعدادات"
+  },
+  "shell": {
+    "brand": "DocuBot",
+    "workspace": "مساحة العمل",
+    "untitledWorkspace": "مساحة عمل بدون اسم",
+    "navLabel": "التنقل الرئيسي",
+    "nav": {
+      "dashboard": "لوحة التحكم",
+      "knowledgeBase": "قاعدة المعرفة",
+      "playground": "ساحة التجربة",
+      "conversations": "المحادثات",
+      "widget": "الأداة والتركيب",
+      "settings": "الإعدادات"
+    },
+    "viewDemo": "عرض الموقع التجريبي",
+    "logout": "تسجيل الخروج",
+    "openMenu": "فتح القائمة",
+    "menuTitle": "القائمة",
+    "menuDescription": "تنقّل بين أقسام لوحة التحكم.",
+    "finishSetup": "أكمل إعداد البوت الخاص بك",
+    "finishSetupLink": "متابعة الإعداد",
+    "restoringSession": "جارٍ استعادة جلستك…",
+    "loadError": "تعذّر تحميل حسابك. يُرجى تحديث الصفحة.",
+    "comingSoonTitle": "قريبًا",
+    "comingSoonBody": "هذا القسم قيد الإنشاء وسيظهر هنا قريبًا."
   },
   "landing": {
     "title": "DocuBot",

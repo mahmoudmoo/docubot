@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithIntl } from '@/test/render';
 
-import DashboardPage from './dashboard/page';
 import LoginPage, { generateMetadata as loginMetadata } from './login/page';
 import OnboardingPage, { generateMetadata as onboardingMetadata } from './onboarding/page';
 import SignupPage, { generateMetadata as signupMetadata } from './signup/page';
@@ -74,13 +73,9 @@ describe('auth pages', () => {
     });
   });
 
-  it('renders the onboarding wizard and the dashboard placeholder', () => {
-    const { unmount } = renderWithIntl(<OnboardingPage />, 'en');
+  it('renders the onboarding wizard', () => {
+    renderWithIntl(<OnboardingPage />, 'en');
     expect(screen.getByRole('heading', { name: 'wizard' })).toBeInTheDocument();
-    unmount();
-
-    renderWithIntl(<DashboardPage />, 'ar');
-    expect(screen.getByRole('heading', { name: 'لوحة التحكم' })).toBeInTheDocument();
   });
 
   it('titles the onboarding page per locale', async () => {

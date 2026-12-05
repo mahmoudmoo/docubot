@@ -35,8 +35,6 @@
     "haveAccount": "Already have an account?",
     "noAccount": "New to DocuBot?",
     "createAnAccount": "Create an account",
-    "signedInAs": "Signed in as {name}.",
-    "sessionErrorTitle": "We could not load your account.",
     "validation": {
       "invalid": "Check this field.",
       "nameTooShort": "Enter at least 2 characters.",
@@ -116,10 +114,35 @@
     "title": "Conversations"
   },
   "widget": {
-    "title": "Widget"
+    "title": "Widget & install"
   },
   "settings": {
     "title": "Settings"
+  },
+  "shell": {
+    "brand": "DocuBot",
+    "workspace": "Workspace",
+    "untitledWorkspace": "Untitled workspace",
+    "navLabel": "Main navigation",
+    "nav": {
+      "dashboard": "Dashboard",
+      "knowledgeBase": "Knowledge base",
+      "playground": "Playground",
+      "conversations": "Conversations",
+      "widget": "Widget & install",
+      "settings": "Settings"
+    },
+    "viewDemo": "View demo site",
+    "logout": "Log out",
+    "openMenu": "Open menu",
+    "menuTitle": "Menu",
+    "menuDescription": "Navigate between the sections of your dashboard.",
+    "finishSetup": "Finish setting up your bot",
+    "finishSetupLink": "Continue setup",
+    "restoringSession": "Restoring your session…",
+    "loadError": "We could not load your account. Please refresh the page.",
+    "comingSoonTitle": "Coming soon",
+    "comingSoonBody": "This section is being built and will appear here shortly."
   },
   "landing": {
     "title": "DocuBot",

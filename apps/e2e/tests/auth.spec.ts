@@ -60,7 +60,7 @@ test.describe('authentication', () => {
 
     await expect(page).toHaveURL(at(auth.locale, '/dashboard'));
     await expect(page.getByRole('heading', { name: auth.copy.dashboardTitle })).toBeVisible();
-    await expect(page.getByText(seededWorkspace.owner.name)).toBeVisible();
+    await expect(page.getByText(seededWorkspace.workspace.name)).toBeVisible();
 
     // Logged-in users are sent away from the guest pages.
     await page.goto(`/${auth.locale}/login`);
@@ -97,7 +97,7 @@ test.describe('authentication', () => {
     await authenticatedPage.reload();
 
     await expect(authenticatedPage).toHaveURL(at(locale, '/dashboard'));
-    await expect(authenticatedPage.getByText('Smile Care Owner')).toBeVisible();
+    await expect(authenticatedPage.getByText('Smile Care Dental Clinic')).toBeVisible();
   });
 });
 
