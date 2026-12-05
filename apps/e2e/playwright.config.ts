@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const WEB_URL = process.env.E2E_WEB_URL ?? 'http://localhost:3000';
+const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000';
 const isCI = Boolean(process.env.CI);
 
 /**
@@ -21,11 +22,19 @@ export default defineConfig({
     { name: 'en', use: { ...devices['Desktop Chrome'], locale: 'en-US' } },
     { name: 'ar', use: { ...devices['Desktop Chrome'], locale: 'ar-EG' } },
   ],
-  // Runs the production build of the web app (`pnpm test:e2e` builds it first via Turborepo).
-  webServer: {
-    command: 'pnpm --filter @docubot/web start',
-    url: WEB_URL,
-    reuseExistingServer: !isCI,
-    timeout: 120_000,
-  },
+  // Runs the production builds of the API and web app (`pnpm test:e2e` builds both first via Turborepo).
+  webServer: [
+    {
+      command: 'pnpm --filter @docubot/api start',
+      url: `${API_URL}/health`,
+      reuseExistingServer: !isCI,
+      timeout: 120_000,
+    },
+    {
+      command: 'pnpm --filter @docubot/web start',
+      url: WEB_URL,
+      reuseExistingServer: !isCI,
+      timeout: 120_000,
+    },
+  ],
 });

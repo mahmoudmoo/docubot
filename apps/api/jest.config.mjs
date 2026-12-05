@@ -32,7 +32,7 @@ const config = {
   coverageThreshold: {
     global: { lines: 85, branches: 80, functions: 85, statements: 85 },
   },
-  coverageReporters: ['text-summary', 'text', 'lcov'],
+  coverageReporters: ['text-summary', 'text', 'lcov', 'json-summary'],
 };
 
 export default config;
