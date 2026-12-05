@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/coverage
+**/playwright-report
+**/test-results
+**/.turbo
+**/next-env.d.ts
+docs/design
