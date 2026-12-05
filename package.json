@@ -28,7 +28,7 @@
     "i18n:check": "pnpm --filter @docubot/web i18n:check"
   },
   "devDependencies": {
-    "@commitlint/cli": "^20",
+    "@commitlint/cli": "^21",
     "@commitlint/config-conventional": "^20",
     "@docubot/config": "workspace:^",
     "husky": "^9",
