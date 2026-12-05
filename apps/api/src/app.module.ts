@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 
+import { AiModule } from './ai/ai.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { buildPinoParams } from './common/logging/pino.config';
 import { ZodValidationPipe } from './common/pipes/zod-validation.pipe';
@@ -19,6 +20,7 @@ import { HealthModule } from './health/health.module';
         buildPinoParams({ LOG_LEVEL: config.get('LOG_LEVEL'), NODE_ENV: config.get('NODE_ENV') }),
     }),
     DatabaseModule,
+    AiModule,
     HealthModule,
   ],
   providers: [

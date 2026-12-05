@@ -36,6 +36,7 @@ The seed creates the demo owner `owner@smilecare.example` with the password from
 Re-running `pnpm db:seed` is a no-op; `pnpm db:reset` wipes the database and seeds it again.
 
 For E2E tests, install the Playwright browser once: `pnpm --filter @docubot/e2e install:browsers`.
+E2E runs reset and seed their own `docubot_e2e` database, never your dev data — see [docs/testing.md](docs/testing.md).
 
 ## Scripts
 
@@ -47,7 +48,7 @@ For E2E tests, install the Playwright browser once: `pnpm --filter @docubot/e2e 
 | `pnpm typecheck`         | `tsc --noEmit` in every workspace                               |
 | `pnpm test`              | Unit tests with coverage gates (Jest for API, Vitest elsewhere) |
 | `pnpm test:integration`  | API integration tests (Supertest + Testcontainers Postgres)     |
-| `pnpm test:e2e`          | Builds the web app and runs Playwright (`en` + `ar` projects)   |
+| `pnpm test:e2e`          | Builds api + web and runs Playwright (`en`, `ar`, `mobile`)     |
 | `pnpm format`            | Formats everything with Prettier                                |
 | `pnpm db:up` / `db:down` | Starts / stops the local databases (docker-compose.yml)         |
 | `pnpm db:migrate`        | Applies the committed migrations (`prisma migrate deploy`)      |

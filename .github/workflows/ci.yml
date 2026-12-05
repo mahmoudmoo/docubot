@@ -132,7 +132,12 @@ jobs:
           --health-retries 10
     env:
       # Throwaway credentials of the CI-only service container above, not a secret.
-      DATABASE_URL: postgresql://docubot:docubot@localhost:5432/docubot
+      # globalSetup resets and seeds this database before the run (apps/e2e/global-setup.ts).
+      E2E_DATABASE_URL: postgresql://docubot:docubot@localhost:5432/docubot_e2e
+      # Random per run; only valid for this throwaway CI database.
+      E2E_OWNER_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}-owner
+      # Tests never call a real AI API (Standards §7); the API also pins this in playwright.config.ts.
+      AI_PROVIDER: fake
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-workspace
@@ -145,22 +150,20 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium and its system dependencies
         run: pnpm --filter @docubot/e2e exec playwright install --with-deps chromium
-      # Same path as production: apply the committed migrations, then seed the Smile Care demo.
-      - name: Migrate and seed the database
-        run: pnpm db:migrate && pnpm db:seed
-        env:
-          # Random per run; only valid for this throwaway CI database.
-          SEED_OWNER_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}-seed
-      # `pnpm test:e2e` builds api + web, Playwright starts both and runs the en + ar projects.
+      # Builds api + web, then Playwright resets + seeds the database (globalSetup), starts both
+      # production builds and runs the chromium-en, chromium-ar and mobile projects.
       - run: pnpm test:e2e
+      # The HTML report is uploaded on every run; on failure it embeds the traces (first retry),
+      # videos and screenshots from test-results/.
       - name: Upload Playwright report and traces
-        if: ${{ failure() }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
             apps/e2e/playwright-report
             apps/e2e/test-results
+          if-no-files-found: warn
           retention-days: 14
 
   build:

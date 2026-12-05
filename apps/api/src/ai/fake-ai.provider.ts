@@ -1,6 +1,22 @@
 import { EMBEDDING_DIMENSIONS, type EmbeddingProvider } from './embedding-provider';
+import { type AnswerLanguage, detectLanguage } from './language';
+
+import type { AnswerRequest, LlmProvider } from './llm-provider';
 
 const TOKEN_PATTERN = /[\p{L}\p{N}]+/gu;
+
+/** Fixed copy of the fake answers, per language. */
+const ANSWER_COPY: Record<AnswerLanguage, { source: (name: string) => string; notFound: string }> =
+  {
+    en: {
+      source: (name) => `According to ${name}:`,
+      notFound: "I couldn't find that in the clinic's documents.",
+    },
+    ar: {
+      source: (name) => `حسب ${name}:`,
+      notFound: 'معلش، مش لاقي الإجابة دي في مستندات العيادة.',
+    },
+  };
 
 /** 32-bit FNV-1a: tiny, fast and stable across runs and platforms. */
 function fnv1a(text: string): number {
@@ -19,12 +35,28 @@ function fnv1a(text: string): number {
  * Embeddings use the "hashing trick": each lower-cased word is hashed to one dimension with
  * a ± sign, and the vector is L2-normalised. Texts that share words therefore get a higher
  * cosine similarity, which is enough for retrieval tests to be meaningful and repeatable.
+ *
+ * Answers quote the top retrieved chunk behind a short "According to <document>" line in the
+ * question's language, and are streamed word by word like a real model, without any delay.
  */
-export class FakeAiProvider implements EmbeddingProvider {
+export class FakeAiProvider implements EmbeddingProvider, LlmProvider {
   readonly dimensions = EMBEDDING_DIMENSIONS;
 
   embed(texts: readonly string[]): Promise<number[][]> {
     return Promise.resolve(texts.map((text) => this.embedOne(text)));
+  }
+
+  async *streamAnswer(request: AnswerRequest): AsyncGenerator<string> {
+    const copy = ANSWER_COPY[request.language ?? detectLanguage(request.question)];
+    const top = request.context[0];
+    const answer = top ? `${copy.source(top.documentName)} ${top.content}` : copy.notFound;
+
+    const words = answer.trim().split(/\s+/);
+    for (const [i, word] of words.entries()) {
+      // Yielding to the event loop keeps the stream truly asynchronous, like a network-backed provider.
+      await Promise.resolve();
+      yield i < words.length - 1 ? `${word} ` : word;
+    }
   }
 
   private embedOne(text: string): number[] {
