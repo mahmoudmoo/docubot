@@ -9,6 +9,8 @@ const config = {
   testEnvironment: 'node',
   modulePathIgnorePatterns: ['<rootDir>/dist/'],
   testMatch: ['<rootDir>/src/**/*.spec.ts'],
+  // Env guard: every test process runs with AI_PROVIDER=fake.
+  setupFiles: ['<rootDir>/test/force-fake-ai.ts'],
   transform: {
     '^.+\\.ts$': [
       '@swc/jest',

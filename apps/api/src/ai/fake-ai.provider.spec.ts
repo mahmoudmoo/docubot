@@ -51,3 +51,66 @@ describe('FakeAiProvider', () => {
     await expect(provider.embed([])).resolves.toEqual([]);
   });
 });
+
+describe('FakeAiProvider.streamAnswer', () => {
+  const provider = new FakeAiProvider();
+  const context = [
+    {
+      content: 'Root canal treatment costs 2500 EGP.',
+      documentName: 'prices-2026.pdf',
+      similarity: 0.91,
+    },
+    { content: 'We accept MedNet.', documentName: 'insurance-partners.pdf', similarity: 0.4 },
+  ];
+
+  const collect = async (stream: AsyncIterable<string>): Promise<string[]> => {
+    const pieces: string[] = [];
+    for await (const piece of stream) pieces.push(piece);
+    return pieces;
+  };
+
+  it('streams an English answer built from the top chunk, word by word', async () => {
+    const pieces = await collect(
+      provider.streamAnswer({ question: 'How much is a root canal?', context }),
+    );
+
+    expect(pieces.join('')).toBe(
+      'According to prices-2026.pdf: Root canal treatment costs 2500 EGP.',
+    );
+    expect(pieces).toHaveLength(9);
+    expect(pieces.every((piece) => piece.trim().split(' ').length === 1)).toBe(true);
+  });
+
+  it('answers an Arabic question in Arabic', async () => {
+    const answer = (
+      await collect(provider.streamAnswer({ question: 'الحشو بكام؟', context }))
+    ).join('');
+
+    expect(answer).toBe('حسب prices-2026.pdf: Root canal treatment costs 2500 EGP.');
+  });
+
+  it('uses an explicit language over detection', async () => {
+    const answer = (
+      await collect(provider.streamAnswer({ question: 'price?', context, language: 'ar' }))
+    ).join('');
+
+    expect(answer.startsWith('حسب')).toBe(true);
+  });
+
+  it.each([
+    ['What are your hours?', "I couldn't find that in the clinic's documents."],
+    ['مواعيدكم إيه؟', 'معلش، مش لاقي الإجابة دي في مستندات العيادة.'],
+  ])('falls back to a not-found answer without context (%s)', async (question, expected) => {
+    const answer = (await collect(provider.streamAnswer({ question, context: [] }))).join('');
+
+    expect(answer).toBe(expected);
+  });
+
+  it('is deterministic', async () => {
+    const request = { question: 'root canal price', context };
+    const first = await collect(provider.streamAnswer(request));
+    const second = await collect(provider.streamAnswer(request));
+
+    expect(second).toEqual(first);
+  });
+});

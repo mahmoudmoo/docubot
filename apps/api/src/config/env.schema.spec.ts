@@ -6,6 +6,7 @@ const validEnv = {
   CORS_ORIGINS: 'http://localhost:3000, https://app.docubot.dev',
   LOG_LEVEL: 'warn',
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/docubot',
+  AI_PROVIDER: 'gemini',
 };
 
 describe('validateEnv', () => {
@@ -16,6 +17,7 @@ describe('validateEnv', () => {
       CORS_ORIGINS: ['http://localhost:3000', 'https://app.docubot.dev'],
       LOG_LEVEL: 'warn',
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/docubot',
+      AI_PROVIDER: 'gemini',
     });
   });
 
@@ -25,7 +27,40 @@ describe('validateEnv', () => {
       DATABASE_URL: 'postgres://localhost/docubot',
     });
 
-    expect(env).toMatchObject({ NODE_ENV: 'development', API_PORT: 4000, LOG_LEVEL: 'info' });
+    expect(env).toMatchObject({
+      NODE_ENV: 'development',
+      API_PORT: 4000,
+      LOG_LEVEL: 'info',
+      AI_PROVIDER: 'fake',
+    });
+  });
+
+  describe('AI_PROVIDER', () => {
+    it.each(['development', 'test'])('defaults to the fake provider when NODE_ENV=%s', (mode) => {
+      const env = validateEnv({ ...validEnv, NODE_ENV: mode, AI_PROVIDER: undefined });
+
+      expect(env.AI_PROVIDER).toBe('fake');
+    });
+
+    it('allows the fake provider outside production', () => {
+      expect(validateEnv({ ...validEnv, NODE_ENV: 'test', AI_PROVIDER: 'fake' }).AI_PROVIDER).toBe(
+        'fake',
+      );
+    });
+
+    it('rejects the fake provider in production', () => {
+      expect(() => validateEnv({ ...validEnv, AI_PROVIDER: 'fake' })).toThrow(
+        /AI_PROVIDER: must be "gemini" when NODE_ENV=production/,
+      );
+    });
+
+    it('has no default in production, so a missing value fails the boot', () => {
+      expect(() => validateEnv({ ...validEnv, AI_PROVIDER: undefined })).toThrow(/AI_PROVIDER/);
+    });
+
+    it('rejects an unknown provider', () => {
+      expect(() => validateEnv({ ...validEnv, AI_PROVIDER: 'openai' })).toThrow(/AI_PROVIDER/);
+    });
   });
 
   it('throws naming DATABASE_URL when it is missing', () => {

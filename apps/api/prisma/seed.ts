@@ -6,29 +6,20 @@ import { config as loadEnv } from 'dotenv';
 import { pino } from 'pino';
 import { z } from 'zod';
 
-import { FakeAiProvider } from '../src/ai/fake-ai.provider';
+import { createAiProvider } from '../src/ai/ai.providers';
 import { resolveEnvFiles } from '../src/config/env-files';
+import { AI_PROVIDERS } from '../src/config/env.schema';
 import { createPrismaClient } from '../src/database/prisma-client';
 import { VectorRepository } from '../src/database/vector.repository';
 import { seedDemo } from './seed/seed-demo';
-
-import type { EmbeddingProvider } from '../src/ai/embedding-provider';
 
 const SeedEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   // Required and never defaulted: a demo account with a well-known password on a deployed
   // database would be an open door.
   SEED_OWNER_PASSWORD: z.string().min(12, 'SEED_OWNER_PASSWORD must be at least 12 characters'),
-  AI_PROVIDER: z.enum(['fake', 'gemini']).default('fake'),
+  AI_PROVIDER: z.enum(AI_PROVIDERS).default('fake'),
 });
-
-function createEmbedder(provider: 'fake' | 'gemini'): EmbeddingProvider {
-  if (provider === 'gemini') {
-    // TODO(DOC-11): use the Gemini embedding provider once the ingestion pipeline adds it.
-    throw new Error('AI_PROVIDER=gemini is not available yet (DOC-11); use AI_PROVIDER=fake');
-  }
-  return new FakeAiProvider();
-}
 
 async function main(): Promise<void> {
   const logger = pino({ name: 'seed' });
@@ -40,7 +31,7 @@ async function main(): Promise<void> {
     const { created } = await seedDemo({
       prisma,
       vectors: new VectorRepository(prisma),
-      embedder: createEmbedder(env.AI_PROVIDER),
+      embedder: createAiProvider(env.AI_PROVIDER),
       ownerPassword: env.SEED_OWNER_PASSWORD,
     });
     logger.info(created ? 'Demo data seeded' : 'Demo data already present — nothing to do');
