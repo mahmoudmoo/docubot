@@ -3,6 +3,7 @@
   "ui": "stream",
   "globalDependencies": [".env.example"],
   "globalEnv": ["NODE_ENV"],
+  "globalPassThroughEnv": ["CI", "GITHUB_ACTIONS"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -30,11 +31,13 @@
     },
     "test:integration": {
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["DOCKER_HOST", "TESTCONTAINERS_*"]
     },
     "test:e2e": {
-      "dependsOn": ["^build", "@docubot/web#build"],
-      "cache": false
+      "dependsOn": ["^build", "@docubot/api#build", "@docubot/web#build"],
+      "cache": false,
+      "passThroughEnv": ["E2E_*", "DATABASE_URL", "PLAYWRIGHT_*"]
     },
     "dev": {
       "dependsOn": ["^build"],
