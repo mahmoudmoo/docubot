@@ -13,3 +13,14 @@ export const HealthResponseSchema = z.object({
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+/**
+ * Body of `GET /health/ready` when the API can reach its database. When it cannot, the endpoint
+ * answers 503 with the standard error envelope instead.
+ */
+export const ReadinessResponseSchema = z.object({
+  status: z.literal('ok'),
+  database: z.literal('ok'),
+});
+
+export type ReadinessResponse = z.infer<typeof ReadinessResponseSchema>;

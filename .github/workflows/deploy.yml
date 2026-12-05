@@ -89,6 +89,11 @@ jobs:
       - name: Wait for /health to report this commit
         run: node scripts/wait-for-health.mjs "$API_URL/health" "$DEPLOY_SHA"
 
+      # Proves the deployed API reaches Neon through the pooled DATABASE_URL (503 otherwise).
+      # Retries cover a cold Neon compute waking up.
+      - name: Check the API reaches the database
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 6 --retry-all-errors "$API_URL/health/ready"
+
       - name: Deploy web
         env:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_WEB }}

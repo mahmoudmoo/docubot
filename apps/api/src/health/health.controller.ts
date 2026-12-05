@@ -1,16 +1,23 @@
 import { Controller, Get } from '@nestjs/common';
 
-import type { HealthResponse } from '@docubot/shared';
+import type { HealthResponse, ReadinessResponse } from '@docubot/shared';
 
 import { HealthService } from './health.service';
 
-/** Public, unauthenticated liveness endpoint. Exposes no internal state. */
+/** Public, unauthenticated health endpoints. They expose no internal state. */
 @Controller('health')
 export class HealthController {
   constructor(private readonly health: HealthService) {}
 
+  /** Liveness and the deployed build (`version`). */
   @Get()
   check(): HealthResponse {
     return this.health.check();
+  }
+
+  /** Readiness: 200 when the database answers, 503 otherwise. */
+  @Get('ready')
+  ready(): Promise<ReadinessResponse> {
+    return this.health.ready();
   }
 }

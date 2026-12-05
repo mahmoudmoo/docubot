@@ -44,7 +44,8 @@ skipped `Deploy` run and nothing is released.
    step sees `DIRECT_URL`.
 4. **API.** `vercel pull` → `vercel build --prod` → `vercel deploy --prebuilt --prod --env APP_VERSION=<sha>`.
 5. **Smoke test.** `scripts/wait-for-health.mjs` polls `https://docubot-api.vercel.app/health` every 10 s
-   until it answers 200 **and** `version` equals the deployed SHA; fails the job after 10 minutes.
+   until it answers 200 **and** `version` equals the deployed SHA; fails the job after 10 minutes. Then
+   `GET /health/ready` must answer 200, proving the new build reaches Neon through the pooled URL.
 6. **Web.** Same three Vercel commands for `docubot-web`, then a `curl --fail` of the home page.
 
 Deploys are serialized (`concurrency: deploy-production`, never cancelled mid-way).
@@ -148,6 +149,7 @@ If a secret leaked into Git history: rotate it first, then clean history; gitlea
 ## Verifying a release
 
 ```sh
-curl -s https://docubot-api.vercel.app/health   # {"status":"ok","version":"<merge commit sha>",...}
+curl -s https://docubot-api.vercel.app/health         # {"status":"ok","version":"<merge commit sha>",...}
+curl -s https://docubot-api.vercel.app/health/ready   # {"status":"ok","database":"ok"} (503 if Neon is unreachable)
 gh run list --workflow=deploy.yml --limit 5      # success after green CI, skipped after red CI
 ```
