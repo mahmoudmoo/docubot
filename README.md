@@ -11,16 +11,17 @@ Zod · Jest / Vitest / Playwright. Full details in [docs/ENGINEERING.md](docs/EN
 
 ## Prerequisites
 
-| Tool    | Version                                                      |
-| ------- | ------------------------------------------------------------ |
-| Node.js | 22 LTS (`.nvmrc`)                                            |
-| pnpm    | 9 (`corepack enable` picks the pinned version)               |
-| Docker  | Needed from the database issue (DOC-3) onward, not for DOC-1 |
+| Tool    | Version                                                           |
+| ------- | ----------------------------------------------------------------- |
+| Node.js | 22 LTS (`.nvmrc`)                                                 |
+| pnpm    | 9 (`corepack enable` picks the pinned version)                    |
+| Docker  | Runs the local Postgres + pgvector database and integration tests |
 
 ## Quick start
 
 ```sh
 pnpm install
+pnpm db:up && pnpm db:migrate && pnpm db:seed   # Postgres 16 + pgvector with the Smile Care demo
 pnpm dev
 ```
 
@@ -31,20 +32,29 @@ No `.env` is needed to start: in development the API falls back to the documente
 [`.env.example`](.env.example). To override anything, copy it to `.env` and edit. Production never falls back —
 every variable must be set explicitly.
 
+The seed creates the demo owner `owner@smilecare.example` with the password from `SEED_OWNER_PASSWORD`.
+Re-running `pnpm db:seed` is a no-op; `pnpm db:reset` wipes the database and seeds it again.
+
 For E2E tests, install the Playwright browser once: `pnpm --filter @docubot/e2e install:browsers`.
 
 ## Scripts
 
-| Command                 | What it does                                                    |
-| ----------------------- | --------------------------------------------------------------- |
-| `pnpm dev`              | Runs the API and web app in watch mode                          |
-| `pnpm build`            | Production build of every workspace (Turborepo-cached)          |
-| `pnpm lint`             | ESLint (zero warnings allowed) + Prettier check                 |
-| `pnpm typecheck`        | `tsc --noEmit` in every workspace                               |
-| `pnpm test`             | Unit tests with coverage gates (Jest for API, Vitest elsewhere) |
-| `pnpm test:integration` | API integration tests (Supertest against the real Nest app)     |
-| `pnpm test:e2e`         | Builds the web app and runs Playwright (`en` + `ar` projects)   |
-| `pnpm format`           | Formats everything with Prettier                                |
+| Command                  | What it does                                                    |
+| ------------------------ | --------------------------------------------------------------- |
+| `pnpm dev`               | Runs the API and web app in watch mode                          |
+| `pnpm build`             | Production build of every workspace (Turborepo-cached)          |
+| `pnpm lint`              | ESLint (zero warnings allowed) + Prettier check                 |
+| `pnpm typecheck`         | `tsc --noEmit` in every workspace                               |
+| `pnpm test`              | Unit tests with coverage gates (Jest for API, Vitest elsewhere) |
+| `pnpm test:integration`  | API integration tests (Supertest + Testcontainers Postgres)     |
+| `pnpm test:e2e`          | Builds the web app and runs Playwright (`en` + `ar` projects)   |
+| `pnpm format`            | Formats everything with Prettier                                |
+| `pnpm db:up` / `db:down` | Starts / stops the local databases (docker-compose.yml)         |
+| `pnpm db:migrate`        | Applies the committed migrations (`prisma migrate deploy`)      |
+| `pnpm db:migrate:dev`    | Creates a new migration from schema changes                     |
+| `pnpm db:seed`           | Seeds the Smile Care demo (idempotent)                          |
+| `pnpm db:reset`          | Drops everything, re-applies migrations and seeds               |
+| `pnpm db:studio`         | Opens Prisma Studio                                             |
 
 ## Repository layout
 
@@ -59,6 +69,7 @@ packages/
   config/   Shared tsconfig, ESLint and Prettier presets
 docs/
   ENGINEERING.md   Engineering standards — read before contributing
+  ARCHITECTURE.md  Data model (ER diagram) and database conventions
   ci.md            CI jobs, branch protection, and how to reproduce each check locally
   design/          Approved UI prototype screenshots
 ```

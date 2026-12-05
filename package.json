@@ -14,6 +14,13 @@
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "test:e2e": "turbo run test:e2e",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @docubot/api db:migrate",
+    "db:migrate:dev": "pnpm --filter @docubot/api db:migrate:dev",
+    "db:seed": "pnpm --filter @docubot/api db:seed",
+    "db:reset": "pnpm --filter @docubot/api db:reset",
+    "db:studio": "pnpm --filter @docubot/api db:studio",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"
@@ -30,7 +37,8 @@
   },
   "pnpm": {
     "overrides": {
-      "next>postcss": "^8.5.18"
+      "next>postcss": "^8.5.18",
+      "@prisma/config>effect": "^3.22.1"
     }
   }
 }

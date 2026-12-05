@@ -13,6 +13,8 @@ async function bootstrap(): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   configureApp(app);
+  // SIGTERM (Render deploys, Ctrl+C) runs onModuleDestroy hooks, e.g. closing the DB pool.
+  app.enableShutdownHooks();
   await app.listen(app.get(AppConfigService).get('API_PORT'));
 }
 
