@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@docubot/api --filter=@docubot/web",
     "build": "turbo run build",
-    "lint": "turbo run lint && prettier --check . && pnpm check:no-real-ai",
+    "lint": "turbo run lint && prettier --check . && pnpm check:no-real-ai && pnpm i18n:check",
     "check:no-real-ai": "node scripts/check-no-real-ai.mjs",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -24,7 +24,8 @@
     "db:studio": "pnpm --filter @docubot/api db:studio",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "i18n:check": "pnpm --filter @docubot/web i18n:check"
   },
   "devDependencies": {
     "@commitlint/cli": "^20",

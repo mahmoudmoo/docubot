@@ -62,6 +62,9 @@ export default defineConfig({
       url: WEB_URL,
       reuseExistingServer: !isCI,
       timeout: 120_000,
+      // The dev-only /[locale]/_ui UI kit page is a 404 in production unless this is set;
+      // axe scans it against the production build.
+      env: { ENABLE_UI_KIT: 'true' },
     },
   ],
 });

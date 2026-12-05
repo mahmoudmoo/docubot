@@ -1,0 +1,103 @@
+{
+  "common": {
+    "appName": "DocuBot",
+    "language": "اللغة",
+    "loading": "جارٍ التحميل…",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "confirm": "تأكيد",
+    "delete": "حذف",
+    "close": "إغلاق",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "retry": "حاول مرة أخرى",
+    "required": "مطلوب",
+    "notFoundTitle": "الصفحة غير موجودة",
+    "notFoundBody": "الصفحة التي تبحث عنها غير موجودة.",
+    "backHome": "العودة إلى الرئيسية"
+  },
+  "auth": {
+    "login": "تسجيل الدخول",
+    "signup": "إنشاء حساب",
+    "logout": "تسجيل الخروج"
+  },
+  "onboarding": {
+    "title": "جهّز مساعدك"
+  },
+  "dashboard": {
+    "title": "لوحة التحكم"
+  },
+  "kb": {
+    "title": "قاعدة المعرفة"
+  },
+  "playground": {
+    "title": "ساحة التجربة"
+  },
+  "conversations": {
+    "title": "المحادثات"
+  },
+  "widget": {
+    "title": "الأداة"
+  },
+  "settings": {
+    "title": "الإعدادات"
+  },
+  "landing": {
+    "title": "DocuBot",
+    "tagline": "دعم عملاء بالذكاء الاصطناعي يجيب من مستنداتك — بالعربية والإنجليزية."
+  },
+  "dev": {
+    "title": "مكتبة المكوّنات",
+    "intro": "كل المكوّنات المشتركة بالاتجاه الحالي. تظهر في بيئة التطوير فقط.",
+    "buttons": "الأزرار",
+    "primary": "أساسي",
+    "ghost": "شفاف",
+    "danger": "خطر",
+    "disabled": "معطّل",
+    "loading": "جارٍ الحفظ",
+    "forms": "عناصر النماذج",
+    "nameLabel": "اسم النشاط",
+    "nameHint": "يظهر لزوّارك.",
+    "nameValue": "عيادة سمايل كير",
+    "emailLabel": "البريد الإلكتروني",
+    "emailError": "أدخل بريدًا إلكترونيًا صحيحًا.",
+    "messageLabel": "الرسالة",
+    "planLabel": "الباقة",
+    "planStarter": "المبتدئة",
+    "planPro": "الاحترافية",
+    "badges": "الشارات",
+    "ready": "جاهز",
+    "processing": "قيد المعالجة",
+    "failed": "فشل",
+    "answered": "تمت الإجابة",
+    "unanswered": "بلا إجابة",
+    "negative": "سلبي",
+    "chips": "أزرار التصفية",
+    "all": "الكل",
+    "table": "الجدول",
+    "colName": "المستند",
+    "colStatus": "الحالة",
+    "rowOne": "قائمة الأسعار.pdf",
+    "rowTwo": "مواعيد العمل.docx",
+    "feedback": "الحالات والتنبيهات",
+    "skeleton": "عنصر مؤقت للتحميل",
+    "emptyTitle": "لا توجد مستندات بعد",
+    "emptyBody": "ارفع ملفًا لتعلّم مساعدك.",
+    "errorTitle": "حدث خطأ ما",
+    "errorBody": "تعذّر تحميل هذا القسم.",
+    "showToast": "إظهار تنبيه",
+    "toastMessage": "تم حفظ التغييرات.",
+    "openDialog": "فتح نافذة التأكيد",
+    "dialogTitle": "حذف هذا المستند؟",
+    "dialogBody": "لا يمكن التراجع عن هذا الإجراء.",
+    "code": "كتلة الكود (دائمًا من اليسار لليمين)",
+    "swatches": "ألوان",
+    "colorLabel": "لون الأداة",
+    "colorIndigo": "نيلي",
+    "colorEmerald": "زمردي",
+    "colorRose": "وردي",
+    "colorAmber": "كهرماني",
+    "icons": "الأيقونات الاتجاهية",
+    "next": "التالي"
+  }
+}

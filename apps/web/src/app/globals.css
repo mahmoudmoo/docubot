@@ -3,32 +3,56 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn/ui design tokens. Accent #4F46E5 per Engineering Standards §11. */
+/* Design tokens (Engineering Standards §11). Accent #4F46E5; radius 10 px (controls) / 14 px (cards). */
 :root {
   --radius: 0.625rem;
+  --radius-card: 0.875rem;
   --background: #ffffff;
   --foreground: #0f172a;
   --muted: #f1f5f9;
   --muted-foreground: #475569;
   --primary: #4f46e5;
+  --primary-hover: #4338ca;
   --primary-foreground: #ffffff;
+  --primary-soft: #eef2ff;
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --warning: #92400e;
+  --warning-soft: #fef3c7;
   --border: #e2e8f0;
   --ring: #4f46e5;
+  /* Latin font first; Arabic glyphs fall through to IBM Plex Sans Arabic. */
+  --font-stack: var(--font-inter), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Arabic pages put the Arabic font first so punctuation and numerals shape consistently. */
+:lang(ar) {
+  --font-stack: var(--font-plex-arabic), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-stack);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-border: var(--border);
   --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-card);
 }
 
 @layer base {
