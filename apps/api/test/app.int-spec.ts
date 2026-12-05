@@ -1,0 +1,110 @@
+import { Body, Controller, type INestApplication, Module, Post } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { z } from 'zod';
+
+import { ApiErrorSchema, HealthResponseSchema } from '@docubot/shared';
+
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { createZodDto } from '../src/common/validation/zod-dto';
+
+import type { App } from 'supertest/types';
+
+class EchoDto extends createZodDto(z.object({ name: z.string().min(1) })) {}
+
+/** Test-only route proving the global Zod pipe and error filter are wired. */
+@Controller('__test')
+class EchoController {
+  @Post('echo')
+  echo(@Body() body: EchoDto): EchoDto {
+    return body;
+  }
+}
+
+@Module({ controllers: [EchoController] })
+class EchoModule {}
+
+describe('API (integration)', () => {
+  let app: INestApplication;
+  const server = (): App => app.getHttpServer() as App;
+
+  beforeAll(async () => {
+    process.env.NODE_ENV = 'test';
+    process.env.CORS_ORIGINS = 'http://localhost:3000';
+    process.env.DATABASE_URL = 'postgresql://docubot:docubot@localhost:5432/docubot';
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule, EchoModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('GET /health', () => {
+    it('returns 200 with the shared health contract', async () => {
+      const res = await request(server()).get('/health').expect(200);
+
+      expect(HealthResponseSchema.parse(res.body)).toMatchObject({ status: 'ok' });
+    });
+
+    it('sets a request id and security headers', async () => {
+      const res = await request(server()).get('/health').expect(200);
+
+      expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['content-security-policy']).toBeDefined();
+      expect(res.headers['x-powered-by']).toBeUndefined();
+    });
+  });
+
+  describe('CORS', () => {
+    it('allows the configured dashboard origin', async () => {
+      const res = await request(server())
+        .get('/health')
+        .set('Origin', 'http://localhost:3000')
+        .expect(200);
+
+      expect(res.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    });
+
+    it('does not allow other origins', async () => {
+      const res = await request(server()).get('/health').set('Origin', 'https://evil.example');
+
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
+  });
+
+  describe('errors', () => {
+    it('returns the error envelope for unknown routes', async () => {
+      const res = await request(server()).get('/does-not-exist').expect(404);
+
+      const body = ApiErrorSchema.parse(res.body);
+      expect(body.error.code).toBe('NOT_FOUND');
+      expect(body.error.requestId).toBe(res.headers['x-request-id']);
+    });
+
+    it('returns 400 VALIDATION_ERROR for an invalid body', async () => {
+      const res = await request(server()).post('/__test/echo').send({ name: '' }).expect(400);
+
+      expect(ApiErrorSchema.parse(res.body).error).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [{ path: 'name' }],
+      });
+    });
+
+    it('accepts a valid body and strips unknown keys', async () => {
+      const res = await request(server())
+        .post('/__test/echo')
+        .send({ name: 'Mona', isAdmin: true })
+        .expect(201);
+
+      expect(res.body).toEqual({ name: 'Mona' });
+    });
+  });
+});
