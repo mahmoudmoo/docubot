@@ -27,7 +27,7 @@ DocuBot is a multi-tenant SaaS that turns a business's documents (FAQs, price li
 | Unit tests        | Jest (API), Vitest + React Testing Library + MSW (Web, Widget)                                                                      |
 | Integration tests | Jest + Supertest + Testcontainers (`pgvector/pgvector:pg16`)                                                                        |
 | E2E tests         | Playwright (`apps/e2e`), runs the real API + Web against a real Postgres, AI = `FakeAiProvider`                                     |
-| CI/CD             | GitHub Actions; Web → Vercel; API → Render; DB → Neon                                                                               |
+| CI/CD             | GitHub Actions; Web + API → Vercel; DB → Neon                                                                                       |
 
 ## 3. Repository layout
 
@@ -148,9 +148,9 @@ Dependabot is enabled for npm and GitHub Actions (weekly).
 
 ## 9. CD (deploy on merge to `main`)
 
-- **Web** → Vercel (Git integration). Every PR gets a Preview URL; `main` → production.
-- **API** → Render. A GitHub Actions job runs **after CI succeeds on `main`**: `prisma migrate deploy` against Neon, then calls the Render deploy hook, then smoke-tests `GET /health` until 200 (fail the job otherwise).
-- **Secrets** live only in GitHub Actions secrets / Vercel / Render env — never in the repo. `.env.example` documents every variable.
+- **Web + API** → two Vercel projects (`docubot-web`, `docubot-api`; the API runs as one serverless function). Every PR gets Preview URLs from Vercel's Git integration; Git deploys of `main` are disabled in each `vercel.json`.
+- **Production** comes only from `.github/workflows/deploy.yml`, which runs **after CI succeeds on `main`**: `prisma migrate deploy` against Neon (direct URL), `vercel deploy --prebuilt --prod` for the API then the web app, then polls `GET /health` until it reports the deployed commit SHA (fails after 10 min).
+- **Secrets** live only in GitHub Actions secrets / Vercel env — never in the repo. `.env.example` documents every variable; [deploy.md](deploy.md) lists where each one is set.
 
 ---
 

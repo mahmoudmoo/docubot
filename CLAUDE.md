@@ -31,5 +31,5 @@ pnpm lint && pnpm typecheck && pnpm test
 ```
 
 Commits follow Conventional Commits with a workspace scope
-(`api, web, widget, e2e, shared, config, ci, deps, docs, repo`) — the commit-msg hook rejects anything else.
+(`api, db, web, widget, e2e, shared, config, ci, deploy, deps, docs, repo`) — the commit-msg hook rejects anything else.
 Never use `--no-verify`, never put real secrets in code or `.env.example`, never call the real AI API in tests.
