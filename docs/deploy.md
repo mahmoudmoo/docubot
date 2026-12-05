@@ -13,7 +13,7 @@ Implements [Engineering Standards §9](ENGINEERING.md#9-cd-deploy-on-merge-to-ma
 
 | Environment    | Triggered by                                                           | Web → API                                                                         | Database           |
 | -------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------ |
-| **Production** | `.github/workflows/deploy.yml` after CI is green on a push to `main`   | `NEXT_PUBLIC_API_URL=https://docubot-api.vercel.app`                              | Neon `main` branch |
+| **Production** | `.github/workflows/deploy.yml` after CI is green on a push to `main`   | `/api/*` proxied to `NEXT_PUBLIC_API_URL=https://docubot-api.vercel.app`          | Neon `main` branch |
 | **Preview**    | Vercel's Git integration, on every push to a PR branch (both projects) | Production API (`NEXT_PUBLIC_API_URL` Preview value), allowed by the CORS pattern | Neon `main` branch |
 | **Local**      | `pnpm dev`                                                             | `http://localhost:4000`                                                           | Docker `db`        |
 
@@ -63,21 +63,25 @@ Values are never committed. `.env.example` documents every variable with a safe 
 
 ### Vercel — `docubot-api` (Production + Preview, marked _Sensitive_)
 
-| Variable       | Value / notes                                                                                                                                                                                   |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | Neon **pooled** connection string (`…-pooler…neon.tech/…?sslmode=require`). The app never uses the direct URL.                                                                                  |
-| `AI_PROVIDER`  | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Until DOC-11 the Gemini provider is a placeholder: AI endpoints fail, everything else works.                               |
-| `LOG_LEVEL`    | `info`                                                                                                                                                                                          |
-| `CORS_ORIGINS` | `https://docubot-web.vercel.app,https://docubot-web-*-mahmoud-ashraf2.vercel.app` (production + previews, see [CORS](#cors))                                                                    |
-| `APP_VERSION`  | **Not set in the dashboard.** The workflow passes the commit SHA per deployment (`--env`); Git-based previews fall back to Vercel's `VERCEL_GIT_COMMIT_SHA`; locally it is the package version. |
+| Variable                     | Value / notes                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | Neon **pooled** connection string (`…-pooler…neon.tech/…?sslmode=require`). The app never uses the direct URL.                                                                                                                                                                  |
+| `AI_PROVIDER`                | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Until DOC-11 the Gemini provider is a placeholder: AI endpoints fail, everything else works.                                                                                                               |
+| `LOG_LEVEL`                  | `info`                                                                                                                                                                                                                                                                          |
+| `CORS_ORIGINS`               | `https://docubot-web.vercel.app,https://docubot-web-*-mahmoud-ashraf2.vercel.app` (production + previews, see [CORS](#cors))                                                                                                                                                    |
+| `JWT_ACCESS_SECRET`          | **Required.** Signs access tokens (HS256), ≥ 32 chars. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Use different values for Production and Preview. The API refuses to boot without it, or with the `.env.example` placeholder. |
+| `JWT_ACCESS_SECRET_PREVIOUS` | Optional, only during a [rotation](#secret-rotation).                                                                                                                                                                                                                           |
+| `AUTH_RATE_LIMIT`            | Leave unset (defaults to 5 requests/min/IP on signup, login, refresh; production rejects values above 5).                                                                                                                                                                       |
+| `APP_VERSION`                | **Not set in the dashboard.** The workflow passes the commit SHA per deployment (`--env`); Git-based previews fall back to Vercel's `VERCEL_GIT_COMMIT_SHA`; locally it is the package version.                                                                                 |
 
-`NODE_ENV=production` is set by Vercel. `API_PORT` is ignored on Vercel (the runtime owns the socket).
+`NODE_ENV=production` and `VERCEL=1` are set by Vercel. `API_PORT` is ignored on Vercel (the runtime owns the socket).
+`VERCEL=1` makes the API trust `X-Forwarded-For` (Vercel's edge overwrites it), so rate limits see the real client IP.
 
 ### Vercel — `docubot-web`
 
-| Variable              | Production / Preview                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_API_URL` | `https://docubot-api.vercel.app` (inlined at build time — rebuild after changing it) |
+| Variable              | Production / Preview                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_API_URL` | `https://docubot-api.vercel.app` — destination of the `/api/*` proxy, baked in at build time (rebuild after changing it) |
 
 ### GitHub — repository secrets (Settings → Secrets and variables → Actions)
 
@@ -106,6 +110,25 @@ Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
 - **Database connections:** use the Neon **pooled** URL (`DATABASE_URL`). Each instance keeps a small `pg`
   pool; PgBouncer on Neon's side absorbs many concurrent instances. Migrations need the direct URL.
 - **Cold starts:** the first request after idle boots Nest (~1–2 s).
+
+## Sessions across two Vercel projects
+
+Web and API are different **sites** (`vercel.app` is on the Public Suffix List), so cookies the API set
+on its own host would be third-party for the dashboard: `SameSite=Lax` cookies would never ride along on
+`fetch`, and the web middleware could not see them. The web app therefore proxies **`/api/*` → API**
+(`rewrites` in `apps/web/next.config.ts`). The browser only ever talks to the web origin, the session
+cookies are first-party there, and the API's `OriginGuard` sees the dashboard `Origin`, which must be in
+`CORS_ORIGINS`.
+
+| Cookie          | Flags                                               | Lifetime | Purpose                                          |
+| --------------- | --------------------------------------------------- | -------- | ------------------------------------------------ |
+| `access_token`  | `HttpOnly; Secure; SameSite=Lax; Path=/`            | 15 min   | JWT checked by the API on every request          |
+| `refresh_token` | `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` | 7 days   | Opaque, rotated on each use, stored hashed       |
+| `has_session`   | `HttpOnly; Secure; SameSite=Lax; Path=/`            | 7 days   | Hint for the web middleware only; grants nothing |
+
+Nothing session-related lives in memory: tokens are in cookies and Postgres (`RefreshToken`), and the
+auth rate limits are counted in Postgres (`RateLimitBucket`), so any serverless instance can serve any
+request. `AUTH_COOKIE_PATH_PREFIX` (default `/api`) must match the proxy path.
 
 ## CORS
 
@@ -141,8 +164,12 @@ pattern; once a custom domain exists, switch previews to `*.preview.<domain>` an
    workflow_ on `main` (env changes apply only to new deployments).
 2. **Vercel token:** create a new token, update `VERCEL_TOKEN` in GitHub, run the Deploy workflow once to
    prove it works, then delete the old token.
-3. **App secrets** (JWT keys from DOC-7, Gemini key from DOC-11): change them in Vercel, then redeploy as
-   above.
+3. **JWT signing secret** (no forced logout): in Vercel `docubot-api`, copy the current
+   `JWT_ACCESS_SECRET` into `JWT_ACCESS_SECRET_PREVIOUS`, set a new `JWT_ACCESS_SECRET`, redeploy. Tokens
+   signed with either value are accepted. After 15 minutes (one access-token lifetime) delete
+   `JWT_ACCESS_SECRET_PREVIOUS` and redeploy again. For a suspected leak skip the grace period: replace the
+   secret without setting the previous one (every user re-authenticates through their refresh token).
+4. **Other app secrets** (Gemini key from DOC-11): change them in Vercel, then redeploy as above.
 
 If a secret leaked into Git history: rotate it first, then clean history; gitleaks in CI blocks new leaks.
 

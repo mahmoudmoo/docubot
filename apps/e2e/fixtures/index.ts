@@ -1,7 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 
 import { ApiClient } from '../support/api-client';
-import { API_URL } from '../support/env';
+import { API_URL, WEB_URL } from '../support/env';
 import { SEEDED_WORKSPACE, type SeededWorkspace } from '../support/seed-data';
 
 interface TestFixtures {
@@ -30,7 +30,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 
   api: async ({ playwright }, use) => {
-    const request = await playwright.request.newContext({ baseURL: API_URL });
+    // The API's CSRF guard only accepts state-changing calls from the dashboard origin.
+    const request = await playwright.request.newContext({
+      baseURL: API_URL,
+      extraHTTPHeaders: { Origin: WEB_URL },
+    });
     await use(new ApiClient(request));
     await request.dispose();
   },
@@ -40,7 +44,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     const response = await api.login({ email, password });
     expect(response.ok(), `login as ${email} failed with HTTP ${response.status()}`).toBe(true);
 
-    // Cookies ignore ports, so the API's localhost cookies also apply to the web app.
+    // Cookies ignore ports, so the API's localhost cookies also apply to the web app (whose
+    // /api proxy is where the browser sends them back).
     const { cookies } = await api.request.storageState();
     await page.context().addCookies(cookies);
     await use(page);

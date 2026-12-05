@@ -14,6 +14,7 @@ describe('migrations (integration)', () => {
       'Conversation',
       'Document',
       'Message',
+      'RateLimitBucket',
       'RefreshToken',
       'User',
       'Workspace',

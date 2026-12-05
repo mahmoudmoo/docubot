@@ -5,7 +5,21 @@
  * than the database. Credentials (auth headers, cookies, passwords) and PII
  * (emails) must never reach them — Engineering Standards §10.
  */
-const SENSITIVE_KEYS = ['email', 'password', 'authorization', 'cookie', 'set-cookie'] as const;
+const SENSITIVE_KEYS = [
+  'email',
+  'password',
+  'passwordHash',
+  'authorization',
+  'cookie',
+  'set-cookie',
+  // Session tokens (auth module): raw values, cookie names and DTO field names.
+  'accessToken',
+  'refreshToken',
+  'access_token',
+  'refresh_token',
+  'token',
+  'tokenHash',
+] as const;
 
 export const REDACTED = '[Redacted]';
 

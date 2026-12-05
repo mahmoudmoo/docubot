@@ -3,6 +3,7 @@ import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 
 import { AiModule } from './ai/ai.module';
+import { AuthModule } from './auth/auth.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { buildPinoParams } from './common/logging/pino.config';
 import { ZodValidationPipe } from './common/pipes/zod-validation.pipe';
@@ -22,6 +23,7 @@ import { HealthModule } from './health/health.module';
     DatabaseModule,
     AiModule,
     HealthModule,
+    AuthModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

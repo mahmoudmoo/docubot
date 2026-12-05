@@ -19,7 +19,39 @@
   "auth": {
     "login": "تسجيل الدخول",
     "signup": "إنشاء حساب",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "signupTitle": "أنشئ حسابك",
+    "signupSubtitle": "ابدأ بمساحة عمل مجانية. بدون بطاقة دفع.",
+    "loginTitle": "تسجيل الدخول",
+    "loginSubtitle": "أهلًا بعودتك. سجّل الدخول إلى مساحة عملك.",
+    "nameLabel": "الاسم بالكامل",
+    "workEmailLabel": "البريد الإلكتروني للعمل",
+    "emailLabel": "البريد الإلكتروني",
+    "passwordLabel": "كلمة المرور",
+    "passwordHint": "8 أحرف على الأقل.",
+    "showPassword": "إظهار كلمة المرور",
+    "hidePassword": "إخفاء كلمة المرور",
+    "createAccount": "إنشاء الحساب",
+    "haveAccount": "لديك حساب بالفعل؟",
+    "noAccount": "جديد على DocuBot؟",
+    "createAnAccount": "أنشئ حسابًا",
+    "signedInAs": "مسجّل الدخول باسم {name}.",
+    "sessionErrorTitle": "تعذّر تحميل حسابك.",
+    "validation": {
+      "invalid": "راجع هذا الحقل.",
+      "nameTooShort": "اكتب حرفين على الأقل.",
+      "nameTooLong": "استخدم 80 حرفًا على الأكثر.",
+      "emailInvalid": "اكتب بريدًا إلكترونيًا صحيحًا.",
+      "passwordTooShort": "استخدم 8 أحرف على الأقل.",
+      "passwordTooLong": "استخدم 128 حرفًا على الأكثر.",
+      "passwordRequired": "اكتب كلمة المرور."
+    },
+    "errors": {
+      "emailTaken": "قد يكون هناك حساب بهذا البريد بالفعل. جرّب تسجيل الدخول.",
+      "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "tooManyAttempts": "محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.",
+      "generic": "حدث خطأ ما. حاول مرة أخرى."
+    }
   },
   "onboarding": {
     "title": "جهّز مساعدك"

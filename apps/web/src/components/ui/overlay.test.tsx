@@ -152,6 +152,11 @@ describe('CodeBlock', () => {
     await user.click(screen.getByRole('button', { name: 'Copy' }));
     // The label flips only after the awaited clipboard write resolves, so wait for it.
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    // findByRole resolves on the DOM update, which can come before React runs the effect that
+    // schedules the reset timer; flush pending effects first so the timer exists (was flaky in CI).
+    await act(async () => {
+      await Promise.resolve();
+    });
     act(() => {
       vi.advanceTimersByTime(2500);
     });

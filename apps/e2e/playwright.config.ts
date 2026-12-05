@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { defineConfig, devices } from '@playwright/test';
 
 import { API_URL, E2E_DATABASE_URL, isCI, WEB_URL } from './support/env';
@@ -55,6 +57,11 @@ export default defineConfig({
         // Security/cost: tests never reach a real AI API.
         AI_PROVIDER: 'fake',
         LOG_LEVEL: 'warn',
+        // Every browser of the run shares one IP; the production limit (5/min) would throttle
+        // the suite itself. The limit is covered by the API integration tests instead.
+        AUTH_RATE_LIMIT: '1000',
+        // Random per run: the E2E database is throwaway and no secret is committed.
+        JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
       },
     },
     {
