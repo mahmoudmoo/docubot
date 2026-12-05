@@ -14,6 +14,8 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
+      // json-summary feeds the coverage table CI writes to the GitHub job summary.
+      reporter: ['text', 'lcov', 'json-summary'],
       include: ['src/**/*.{ts,tsx}'],
       // Generated shadcn/ui primitives and test helpers are excluded per Standards §7.
       exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/components/ui/**'],
