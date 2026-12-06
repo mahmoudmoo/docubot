@@ -1,9 +1,25 @@
-import { Controller, Get, Post, Query, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBody,
   ApiConsumes,
   ApiCookieAuth,
+  ApiAcceptedResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -14,11 +30,13 @@ import {
   ACCESS_TOKEN_COOKIE,
   type Document,
   DocumentListSchema,
+  DocumentSchema,
   MAX_FILES_PER_UPLOAD,
 } from '@docubot/shared';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { DocumentsService } from './documents.service';
+import { CreateTextDocumentDto, validBody } from './dto/create-text-document.dto';
 import { ListDocumentsQueryDto } from './dto/list-documents-query.dto';
 import { DocumentUploadInterceptor, UPLOAD_FIELD } from './upload/document-upload.interceptor';
 
@@ -26,6 +44,10 @@ import type { AuthPrincipal } from '../auth/token.service';
 
 const LIST_DOC = {
   schema: z.toJSONSchema(DocumentListSchema, { io: 'output' }) as Record<string, unknown>,
+};
+
+const ONE_DOC = {
+  schema: z.toJSONSchema(DocumentSchema, { io: 'output' }) as Record<string, unknown>,
 };
 
 /**
@@ -67,5 +89,34 @@ export class DocumentsController {
     @Query() query: ListDocumentsQueryDto,
   ): Promise<Document[]> {
     return this.documents.list(principal.workspaceId, query);
+  }
+
+  @Post('text')
+  @ApiOperation({ summary: 'Add an FAQ (question + answer) or a titled free text' })
+  @ApiCreatedResponse(ONE_DOC)
+  createText(
+    @CurrentUser() principal: AuthPrincipal,
+    @Body() body: CreateTextDocumentDto,
+  ): Promise<Document> {
+    return this.documents.createText(principal.workspaceId, validBody(body));
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a source and its chunks' })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ description: 'Not in this workspace' })
+  remove(@CurrentUser() principal: AuthPrincipal, @Param('id') id: string): Promise<void> {
+    return this.documents.remove(principal.workspaceId, id);
+  }
+
+  @Post(':id/reindex')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: 'Process a source again' })
+  @ApiAcceptedResponse(ONE_DOC)
+  @ApiNotFoundResponse({ description: 'Not in this workspace' })
+  @ApiConflictResponse({ description: 'Already processing' })
+  reindex(@CurrentUser() principal: AuthPrincipal, @Param('id') id: string): Promise<Document> {
+    return this.documents.reindex(principal.workspaceId, id);
   }
 }

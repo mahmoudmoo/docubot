@@ -31,10 +31,15 @@ export function sanitizeFileName(raw: string): string {
 /**
  * Returns `name`, or `name (2)`, `name (3)`... (before the extension) so it differs from every
  * name in `taken` (case-insensitive). Adds the chosen name to `taken`, so a batch of uploads with
- * the same name also gets distinct names.
+ * the same name also gets distinct names. Pass `hasExtension: false` for titles (typed-in text),
+ * where a dot is punctuation and not an extension.
  */
-export function uniqueFileName(name: string, taken: Set<string>): string {
-  const dot = name.lastIndexOf('.');
+export function uniqueFileName(
+  name: string,
+  taken: Set<string>,
+  options: { hasExtension?: boolean } = {},
+): string {
+  const dot = options.hasExtension === false ? -1 : name.lastIndexOf('.');
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const extension = dot > 0 ? name.slice(dot) : '';
 

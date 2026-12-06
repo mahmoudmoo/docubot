@@ -104,3 +104,31 @@ export const ListDocumentsQuerySchema = z.object({
 });
 
 export type ListDocumentsQuery = z.infer<typeof ListDocumentsQuerySchema>;
+
+/** Bounds of a typed-in FAQ entry (`POST /documents/text`). */
+export const FAQ_QUESTION_MIN = 3;
+export const FAQ_QUESTION_MAX = 300;
+export const FAQ_ANSWER_MIN = 3;
+export const FAQ_ANSWER_MAX = 5000;
+/** Bounds of a free-text entry. */
+export const TEXT_TITLE_MIN = 3;
+export const TEXT_TITLE_MAX = 150;
+export const TEXT_BODY_MIN = 3;
+export const TEXT_BODY_MAX = 20000;
+
+export const FaqEntrySchema = z.strictObject({
+  question: z.string().trim().min(FAQ_QUESTION_MIN).max(FAQ_QUESTION_MAX),
+  answer: z.string().trim().min(FAQ_ANSWER_MIN).max(FAQ_ANSWER_MAX),
+});
+
+export const FreeTextEntrySchema = z.strictObject({
+  title: z.string().trim().min(TEXT_TITLE_MIN).max(TEXT_TITLE_MAX),
+  text: z.string().trim().min(TEXT_BODY_MIN).max(TEXT_BODY_MAX),
+});
+
+/** Body of `POST /documents/text`: a question/answer pair **or** a titled free text. */
+export const CreateTextDocumentSchema = z.union([FaqEntrySchema, FreeTextEntrySchema]);
+
+export type FaqEntry = z.infer<typeof FaqEntrySchema>;
+export type FreeTextEntry = z.infer<typeof FreeTextEntrySchema>;
+export type CreateTextDocument = z.infer<typeof CreateTextDocumentSchema>;

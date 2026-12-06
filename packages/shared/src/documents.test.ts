@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CreateTextDocumentSchema,
   DocumentSchema,
   ListDocumentsQuerySchema,
   MAX_DOCUMENT_BYTES,
@@ -65,5 +66,38 @@ describe('ListDocumentsQuerySchema', () => {
     expect(ListDocumentsQuerySchema.parse({})).toEqual({});
     expect(ListDocumentsQuerySchema.parse({ status: 'FAILED' })).toEqual({ status: 'FAILED' });
     expect(ListDocumentsQuerySchema.safeParse({ status: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('CreateTextDocumentSchema', () => {
+  it('accepts an FAQ and trims it', () => {
+    expect(
+      CreateTextDocumentSchema.parse({ question: '  Open on Friday?  ', answer: ' Yes, 2 PM. ' }),
+    ).toEqual({ question: 'Open on Friday?', answer: 'Yes, 2 PM.' });
+  });
+
+  it('accepts a titled free text', () => {
+    expect(
+      CreateTextDocumentSchema.parse({ title: 'Parking', text: 'Behind the building.' }),
+    ).toEqual({ title: 'Parking', text: 'Behind the building.' });
+  });
+
+  it.each([
+    ['too short a question', { question: 'Hi', answer: 'Hello there' }],
+    ['a blank answer', { question: 'Open on Friday?', answer: '    ' }],
+    ['too long a question', { question: 'q'.repeat(301), answer: 'abc' }],
+    ['too long an answer', { question: 'Open?', answer: 'a'.repeat(5001) }],
+    ['both shapes at once', { question: 'Open?', answer: 'Yes', title: 'x' }],
+    ['unknown keys', { question: 'Open?', answer: 'Yes', workspaceId: 'w1' }],
+    ['nothing', {}],
+  ])('rejects %s', (_name, body) => {
+    expect(CreateTextDocumentSchema.safeParse(body).success).toBe(false);
+  });
+
+  it('accepts the exact limits', () => {
+    expect(
+      CreateTextDocumentSchema.safeParse({ question: 'q'.repeat(300), answer: 'a'.repeat(5000) })
+        .success,
+    ).toBe(true);
   });
 });

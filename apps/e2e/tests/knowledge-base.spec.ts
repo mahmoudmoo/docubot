@@ -145,6 +145,59 @@ test.describe('knowledge base', () => {
   );
 });
 
+test.describe('knowledge base: text, re-index and delete', () => {
+  const QUESTION = 'Do you do teeth whitening?';
+
+  test('adding an FAQ turns Ready, can be re-indexed, and is gone after delete + reload', async ({
+    page,
+    api,
+  }, testInfo) => {
+    const kb = new KnowledgeBasePage(page, localeOf(testInfo));
+    await newOwner(page, api, testInfo);
+    await kb.goto();
+    await expect(page.getByText(kb.copy.empty)).toBeVisible();
+
+    await kb.addFaq(QUESTION, 'Yes, professional whitening costs 800 EGP.');
+
+    const name = `FAQ: ${QUESTION}`;
+    await expect(kb.row(name)).toBeVisible();
+    await expect(kb.row(name)).toContainText(kb.copy.ready, { timeout: 20_000 });
+    await expect(kb.chunkCell(name)).toHaveText(POSITIVE_NUMBER);
+    // The form closed and was reset.
+    await expect(page.getByLabel(kb.copy.question)).toHaveCount(0);
+
+    await kb.action(name, 'reindex').click();
+    await expect(kb.row(name)).toContainText(kb.copy.ready, { timeout: 20_000 });
+
+    await kb.action(name, 'delete').click();
+    await page.getByRole('dialog').getByRole('button', { name: kb.copy.delete }).click();
+    await expect(kb.row(name)).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText(kb.copy.empty)).toBeVisible();
+  });
+
+  test(
+    'has no serious or critical accessibility violations (form open, confirm dialog open)',
+    { tag: '@smoke' },
+    async ({ page, api }, testInfo) => {
+      const kb = new KnowledgeBasePage(page, localeOf(testInfo));
+      await newOwner(page, api, testInfo);
+      await kb.goto();
+      await kb.addFaq(QUESTION, 'Yes, from 800 EGP.');
+      await expect(kb.row(QUESTION)).toContainText(kb.copy.ready, { timeout: 20_000 });
+
+      await kb.addTextButton.click();
+      await expectNoA11yViolations(page);
+      await kb.addTextButton.click();
+
+      await kb.action(QUESTION, 'delete').click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoA11yViolations(page);
+    },
+  );
+});
+
 test.describe('onboarding step 2', () => {
   test('uploading a document enables Continue', async ({ page }, testInfo) => {
     const locale = localeOf(testInfo);

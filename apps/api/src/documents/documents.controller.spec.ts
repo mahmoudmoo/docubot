@@ -1,4 +1,5 @@
 import { DocumentsController } from './documents.controller';
+import { type CreateTextDocumentDto } from './dto/create-text-document.dto';
 import { ListDocumentsQueryDto } from './dto/list-documents-query.dto';
 
 import type { AuthPrincipal } from '../auth/token.service';
@@ -10,6 +11,9 @@ function setup() {
   const service = {
     upload: jest.fn().mockResolvedValue([{ id: 'd1' }]),
     list: jest.fn().mockResolvedValue([]),
+    createText: jest.fn().mockResolvedValue({ id: 't1' }),
+    remove: jest.fn().mockResolvedValue(undefined),
+    reindex: jest.fn().mockResolvedValue({ id: 'd1' }),
   };
   return {
     service,
@@ -38,5 +42,22 @@ describe('DocumentsController', () => {
       Object.assign(new ListDocumentsQueryDto(), { status: 'PROCESSING' as const }),
     );
     expect(service.list).toHaveBeenCalledWith('ws-1', { status: 'PROCESSING' });
+  });
+
+  it('adds text into the principal workspace', async () => {
+    const { controller, service } = setup();
+    const body = { question: 'Open on Friday?', answer: 'Yes, from 2 PM.' };
+    await expect(
+      controller.createText(principal, body as unknown as CreateTextDocumentDto),
+    ).resolves.toEqual({ id: 't1' });
+    expect(service.createText).toHaveBeenCalledWith('ws-1', body);
+  });
+
+  it('deletes and re-indexes inside the principal workspace', async () => {
+    const { controller, service } = setup();
+    await controller.remove(principal, 'd1');
+    expect(service.remove).toHaveBeenCalledWith('ws-1', 'd1');
+    await expect(controller.reindex(principal, 'd1')).resolves.toEqual({ id: 'd1' });
+    expect(service.reindex).toHaveBeenCalledWith('ws-1', 'd1');
   });
 });

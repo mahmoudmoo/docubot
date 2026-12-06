@@ -124,7 +124,8 @@
       "type": "Type",
       "status": "Status",
       "chunks": "Chunks",
-      "added": "Added"
+      "added": "Added",
+      "actions": "Actions"
     },
     "types": {
       "PDF": "PDF",
@@ -160,6 +161,33 @@
         "FILE_TOO_LARGE": "{name} is larger than {maxMb} MB.",
         "DOCUMENT_LIMIT_REACHED": "{name}: you have reached the limit of {max} documents.",
         "generic": "{name} could not be uploaded. Please try again."
+      }
+    },
+    "actions": {
+      "reindex": "Re-index",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "reindexLabel": "Re-index {name}",
+      "deleteLabel": "Delete {name}",
+      "confirmTitle": "Delete this source?",
+      "confirmDescription": "Delete {name}? The bot will no longer use it.",
+      "deleted": "{name} was deleted.",
+      "deleteFailed": "Could not delete {name}. It was restored.",
+      "reindexFailed": "Could not re-index {name}. Please try again.",
+      "alreadyProcessing": "{name} is already being processed."
+    },
+    "addForm": {
+      "title": "Add text or FAQ",
+      "question": "Question",
+      "questionPlaceholder": "e.g. Do you do teeth whitening?",
+      "answer": "Answer",
+      "save": "Save to knowledge base",
+      "saved": "Saved to the knowledge base. Processing it now.",
+      "errors": {
+        "tooShort": "Enter at least {min} characters.",
+        "tooLong": "Use at most {max} characters.",
+        "limit": "You have reached the limit of {max} documents.",
+        "generic": "We could not save this. Please try again."
       }
     }
   },

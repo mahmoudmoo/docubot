@@ -1,6 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 
 import {
+  type CreateTextDocument,
   type Document,
   DocumentErrorCode,
   ErrorCode,
@@ -13,6 +20,7 @@ import { IngestionPublisher } from '../ingestion/ingestion.publisher';
 import { IngestionTrigger } from '../ingestion/ingestion.trigger';
 import { type DocumentRecord, DocumentsRepository, type NewDocument } from './documents.repository';
 import { TextExtractor } from './extraction/text-extractor';
+import { buildTextDocument } from './text-entry';
 import { sanitizeFileName, uniqueFileName } from './upload/file-name';
 import { type IncomingFile, isIncomingFile, validateUpload } from './upload/file-validator';
 
@@ -27,9 +35,13 @@ function limitReached(): ConflictException {
   });
 }
 
+function notFound(): NotFoundException {
+  return new NotFoundException({ code: ErrorCode.NOT_FOUND, message: 'Document not found' });
+}
+
 /**
- * The knowledge base's documents: upload (validate → extract text → store → queue ingestion)
- * and listing. The workspace id always comes from the authenticated principal (Standards §10).
+ * The knowledge base's documents: upload (validate → extract text → store → queue ingestion),
+ * typed-in text/FAQ entries, listing, deleting and re-indexing. The workspace id always comes from the authenticated principal (Standards §10).
  */
 @Injectable()
 export class DocumentsService {
@@ -122,6 +134,69 @@ export class DocumentsService {
     }
 
     return (await this.queueIngestion(workspaceId, created)).map(toDocument);
+  }
+
+  /**
+   * Stores a typed-in FAQ or free-text entry as a `TEXT` document and queues its ingestion, the
+   * same path an uploaded file takes (so it turns `READY` in the background).
+   *
+   * @throws ConflictException `DOCUMENT_LIMIT_REACHED` when the workspace is at its quota.
+   */
+  async createText(workspaceId: string, entry: CreateTextDocument): Promise<Document> {
+    const draft = buildTextDocument(entry);
+    const stored = await this.documents.createWithinLimit(
+      workspaceId,
+      [draft],
+      MAX_DOCUMENTS_PER_WORKSPACE,
+      (existingNames) => {
+        const taken = new Set(existingNames.map((name) => name.toLowerCase()));
+        return [uniqueFileName(draft.name, taken, { hasExtension: false })];
+      },
+    );
+    const [created] = stored ?? [];
+    if (!created) {
+      throw limitReached();
+    }
+    const [queued] = await this.queueIngestion(workspaceId, [created]);
+    return toDocument(queued ?? created);
+  }
+
+  /**
+   * Deletes a source; its chunks are removed with it, so the bot stops using it at once.
+   *
+   * @throws NotFoundException when the document is not in this workspace.
+   */
+  async remove(workspaceId: string, id: string): Promise<void> {
+    if (!(await this.documents.delete(workspaceId, id))) {
+      throw notFound();
+    }
+  }
+
+  /**
+   * Re-runs ingestion for a source: back to `PROCESSING`, job queued, drain started. The
+   * previous chunks keep serving until the new ones replace them (the handler is idempotent).
+   *
+   * @throws NotFoundException when the document is not in this workspace.
+   * @throws ConflictException `CONFLICT` when it is already `PROCESSING`.
+   */
+  async reindex(workspaceId: string, id: string): Promise<Document> {
+    const outcome = await this.documents.startReindex(workspaceId, id);
+    if (outcome === 'missing') {
+      throw notFound();
+    }
+    if (outcome === 'busy') {
+      throw new ConflictException({
+        code: ErrorCode.CONFLICT,
+        message: 'This document is already being processed',
+      });
+    }
+    const document = await this.documents.find(workspaceId, id);
+    if (!document) {
+      // Deleted between the two statements.
+      throw notFound();
+    }
+    const [queued] = await this.queueIngestion(workspaceId, [document]);
+    return toDocument(queued ?? document);
   }
 
   /**

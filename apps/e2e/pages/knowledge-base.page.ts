@@ -17,6 +17,12 @@ const COPY = {
   en: {
     title: 'Knowledge base',
     upload: 'Upload files',
+    addText: 'Add text / FAQ',
+    question: 'Question',
+    answer: 'Answer',
+    save: 'Save to knowledge base',
+    reindex: 'Re-index',
+    delete: 'Delete',
     table: 'Documents',
     empty: 'No documents yet — upload your FAQs, price lists or policies.',
     dropzone: 'Drop files here or click to upload',
@@ -31,6 +37,12 @@ const COPY = {
   ar: {
     title: 'قاعدة المعرفة',
     upload: 'رفع ملفات',
+    addText: 'إضافة نص / أسئلة شائعة',
+    question: 'السؤال',
+    answer: 'الإجابة',
+    save: 'حفظ في قاعدة المعرفة',
+    reindex: 'إعادة الفهرسة',
+    delete: 'حذف',
     table: 'المستندات',
     empty: 'لا توجد مستندات بعد — ارفع أسئلتك الشائعة أو قوائم الأسعار أو السياسات.',
     dropzone: 'أفلت الملفات هنا أو انقر للرفع',
@@ -63,6 +75,24 @@ export class KnowledgeBasePage {
     this.table = page.getByRole('region', { name: this.copy.table });
     this.dropzone = page.getByRole('button', { name: this.copy.dropzone });
     this.fileInput = page.locator('input[type="file"]');
+  }
+
+  get addTextButton(): Locator {
+    return this.page.getByRole('button', { name: this.copy.addText, exact: true });
+  }
+
+  /** Opens the inline card, fills it in and saves. */
+  async addFaq(question: string, answer: string): Promise<void> {
+    await this.addTextButton.click();
+    await this.page.getByLabel(this.copy.question).fill(question);
+    await this.page.getByLabel(this.copy.answer).fill(answer);
+    await this.page.getByRole('button', { name: this.copy.save }).click();
+  }
+
+  /** The row action button (accessible name is "<action> <file name>"). */
+  action(name: string, action: 'reindex' | 'delete'): Locator {
+    const label = action === 'reindex' ? this.copy.reindex : this.copy.delete;
+    return this.row(name).getByRole('button').filter({ hasText: label });
   }
 
   async goto(): Promise<void> {

@@ -1,4 +1,9 @@
-import { type Document, DocumentListSchema } from '@docubot/shared';
+import {
+  type CreateTextDocument,
+  type Document,
+  DocumentListSchema,
+  DocumentSchema,
+} from '@docubot/shared';
 
 import type { ApiClient, UploadProgressListener } from './client';
 
@@ -18,4 +23,29 @@ export async function uploadDocument(
   const form = new FormData();
   form.append('files', file, file.name);
   return DocumentListSchema.parse(await api.upload('/documents', form, onProgress));
+}
+
+/** Adds an FAQ or a titled free text; the API stores it and starts processing it. */
+export async function createTextDocument(
+  api: ApiClient,
+  entry: CreateTextDocument,
+): Promise<Document> {
+  const body = await api.request('/documents/text', {
+    method: 'POST',
+    body: JSON.stringify(entry),
+  });
+  return DocumentSchema.parse(body);
+}
+
+/** Deletes a source (and, server-side, everything the bot learned from it). */
+export async function deleteDocument(api: ApiClient, id: string): Promise<void> {
+  await api.request(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Processes a source again; answers the document, now `PROCESSING`. */
+export async function reindexDocument(api: ApiClient, id: string): Promise<Document> {
+  const body = await api.request(`/documents/${encodeURIComponent(id)}/reindex`, {
+    method: 'POST',
+  });
+  return DocumentSchema.parse(body);
 }

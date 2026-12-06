@@ -1,14 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/dialog';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { Document } from '@docubot/shared';
 
+import { AddTextCard } from './add-text-card';
 import { DocumentUploader } from './document-uploader';
 import { DocumentsTable } from './documents-table';
-import { useDocumentUpload } from './use-document-upload';
+import { useDocumentActions } from './use-document-actions';
+import { isolateDirection, useDocumentUpload } from './use-document-upload';
 import { useDocuments } from './use-documents';
 
 /** The Knowledge base page: header actions, uploads in flight, then the documents table. */
@@ -16,6 +21,9 @@ export function KnowledgeBaseView() {
   const t = useTranslations('kb');
   const upload = useDocumentUpload();
   const documents = useDocuments();
+  const actions = useDocumentActions();
+  const [adding, setAdding] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
   const isEmpty = documents.data?.length === 0;
 
   return (
@@ -26,13 +34,26 @@ export function KnowledgeBaseView() {
           <p className="text-muted-foreground mt-1 text-sm">{t('subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {/* Pasted text and FAQs arrive with DOC-12. */}
-          <Button variant="secondary" disabled>
+          <Button
+            variant="secondary"
+            aria-expanded={adding}
+            onClick={() => {
+              setAdding((open) => !open);
+            }}
+          >
             {t('addText')}
           </Button>
           <Button onClick={upload.openPicker}>{t('upload')}</Button>
         </div>
       </header>
+
+      {adding ? (
+        <AddTextCard
+          onClose={() => {
+            setAdding(false);
+          }}
+        />
+      ) : null}
 
       <DocumentUploader
         upload={upload}
@@ -53,8 +74,32 @@ export function KnowledgeBaseView() {
           onRetry={() => void documents.refetch()}
         />
       ) : documents.data.length > 0 ? (
-        <DocumentsTable documents={documents.data} />
+        <DocumentsTable
+          documents={documents.data}
+          onReindex={(document) => {
+            actions.reindex.mutate(document);
+          }}
+          onDelete={setPendingDelete}
+        />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title={t('actions.confirmTitle')}
+        description={t('actions.confirmDescription', {
+          name: isolateDirection(pendingDelete?.name ?? ''),
+        })}
+        confirmLabel={t('actions.delete')}
+        cancelLabel={t('actions.cancel')}
+        destructive
+        onConfirm={() => {
+          if (pendingDelete) actions.remove.mutate(pendingDelete);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }
