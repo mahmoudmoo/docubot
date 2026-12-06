@@ -124,7 +124,8 @@
       "type": "النوع",
       "status": "الحالة",
       "chunks": "الأجزاء",
-      "added": "تاريخ الإضافة"
+      "added": "تاريخ الإضافة",
+      "actions": "الإجراءات"
     },
     "types": {
       "PDF": "PDF",
@@ -160,6 +161,33 @@
         "FILE_TOO_LARGE": "حجم {name} أكبر من {maxMb} ميجابايت.",
         "DOCUMENT_LIMIT_REACHED": "{name}: وصلت إلى الحد الأقصى وهو {max} مستندًا.",
         "generic": "تعذّر رفع {name}. حاول مرة أخرى."
+      }
+    },
+    "actions": {
+      "reindex": "إعادة الفهرسة",
+      "delete": "حذف",
+      "cancel": "إلغاء",
+      "reindexLabel": "إعادة الفهرسة {name}",
+      "deleteLabel": "حذف {name}",
+      "confirmTitle": "حذف هذا المصدر؟",
+      "confirmDescription": "هل تريد حذف {name}؟ لن يستخدمه البوت بعد الآن.",
+      "deleted": "تم حذف {name}.",
+      "deleteFailed": "تعذّر حذف {name}. تمت استعادته.",
+      "reindexFailed": "تعذّرت إعادة فهرسة {name}. حاول مرة أخرى.",
+      "alreadyProcessing": "{name} قيد المعالجة بالفعل."
+    },
+    "addForm": {
+      "title": "إضافة نص أو سؤال شائع",
+      "question": "السؤال",
+      "questionPlaceholder": "مثال: هل تقدمون تبييض الأسنان؟",
+      "answer": "الإجابة",
+      "save": "حفظ في قاعدة المعرفة",
+      "saved": "تم الحفظ في قاعدة المعرفة. جارٍ معالجته الآن.",
+      "errors": {
+        "tooShort": "أدخل {min} أحرف على الأقل.",
+        "tooLong": "استخدم {max} حرفًا كحد أقصى.",
+        "limit": "وصلت إلى الحد الأقصى وهو {max} مستندًا.",
+        "generic": "تعذّر الحفظ. حاول مرة أخرى."
       }
     }
   },

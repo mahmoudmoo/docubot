@@ -28,11 +28,11 @@ describe('Knowledge base page', () => {
 
   it('shows the header, then the documents table (English)', async () => {
     server.use(...fakeDocumentsApi([makeDocument({ name: 'faq.txt' })]).handlers);
-    renderWithIntl(<Page />);
+    renderWithIntl(<Page />, 'en', { toasts: true });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Knowledge base' })).toBeInTheDocument();
     expect(screen.getByText('The bot answers only from these sources.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add text / FAQ' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add text / FAQ' })).toBeEnabled();
     expect(screen.getByRole('status', { name: 'Loading documents' })).toBeInTheDocument();
 
     const table = await screen.findByRole('region', { name: 'Documents' });
@@ -44,7 +44,7 @@ describe('Knowledge base page', () => {
 
   it('shows the empty state as a drop zone, and the header button opens the picker', async () => {
     server.use(...fakeDocumentsApi().handlers);
-    renderWithIntl(<Page />);
+    renderWithIntl(<Page />, 'en', { toasts: true });
 
     const zone = await screen.findByRole('button', { name: /Drop files here or click to upload/ });
     expect(zone).toHaveAccessibleName(
@@ -58,7 +58,7 @@ describe('Knowledge base page', () => {
 
   it('shows an error with a working retry', async () => {
     server.use(documentsHandlers.listError());
-    renderWithIntl(<Page />);
+    renderWithIntl(<Page />, 'en', { toasts: true });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('We could not load your documents.');
     server.use(...fakeDocumentsApi([makeDocument({ name: 'faq.txt' })]).handlers);
@@ -68,7 +68,7 @@ describe('Knowledge base page', () => {
 
   it('renders in Arabic', async () => {
     server.use(...fakeDocumentsApi().handlers);
-    renderWithIntl(<Page />, 'ar');
+    renderWithIntl(<Page />, 'ar', { toasts: true });
 
     expect(screen.getByRole('heading', { level: 1, name: 'قاعدة المعرفة' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'رفع ملفات' })).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe('Knowledge base page', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const api = fakeDocumentsApi([makeDocument({ status: 'PROCESSING', chunkCount: 0 })]);
     server.use(...api.handlers);
-    renderWithIntl(<Page />);
+    renderWithIntl(<Page />, 'en', { toasts: true });
 
     expect(await screen.findByText('Processing')).toBeInTheDocument();
     expect(api.listCalls).toBe(1);

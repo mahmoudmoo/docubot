@@ -93,4 +93,46 @@ export class DocumentsRepository {
       data: { status: 'FAILED', error },
     });
   }
+
+  /**
+   * Deletes a document (its chunks go with it: `onDelete: Cascade`), only if it belongs to the
+   * workspace.
+   *
+   * Threat: acting on another tenant's document by guessing an id. Ownership is part of the
+   * delete's own `WHERE`, so there is no find-then-check window to race.
+   *
+   * @returns false when no such document exists in this workspace.
+   */
+  async delete(workspaceId: string, id: string): Promise<boolean> {
+    const { count } = await this.prisma.document.deleteMany({ where: { id, workspaceId } });
+    return count > 0;
+  }
+
+  /**
+   * Flips a document back to `PROCESSING` (clearing its error) unless it already is, in a single
+   * conditional update. The old chunks stay until the new ones replace them, so the bot keeps
+   * answering from the previous version while re-indexing runs.
+   *
+   * @returns `started` when this call moved it to `PROCESSING`, `busy` when it already was,
+   * `missing` when it is not in this workspace.
+   */
+  async startReindex(workspaceId: string, id: string): Promise<'started' | 'busy' | 'missing'> {
+    const { count } = await this.prisma.document.updateMany({
+      where: { id, workspaceId, status: { not: 'PROCESSING' } },
+      data: { status: 'PROCESSING', error: null },
+    });
+    if (count > 0) {
+      return 'started';
+    }
+    const exists = await this.prisma.document.findFirst({
+      where: { id, workspaceId },
+      select: { id: true },
+    });
+    return exists ? 'busy' : 'missing';
+  }
+
+  /** The document as the API exposes it, or `null` outside this workspace. */
+  find(workspaceId: string, id: string): Promise<DocumentRecord | null> {
+    return this.prisma.document.findFirst({ where: { id, workspaceId }, select: SELECT });
+  }
 }

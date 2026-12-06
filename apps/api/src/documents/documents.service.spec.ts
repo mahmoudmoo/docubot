@@ -17,6 +17,20 @@ const txt = (originalname: string, text = 'Opening hours: 10 AM'): IncomingFile 
   return { originalname, mimetype: 'text/plain', size: buffer.length, buffer };
 };
 
+function storedRecord(overrides: Partial<DocumentRecord> = {}): DocumentRecord {
+  return {
+    id: 'doc-9',
+    name: 'faq.txt',
+    type: 'TXT',
+    status: 'PROCESSING',
+    sizeBytes: 4,
+    chunkCount: 3,
+    error: null,
+    createdAt: CREATED_AT,
+    ...overrides,
+  };
+}
+
 function setup(options: { count?: number; extraction?: ExtractionResult } = {}) {
   let sequence = 0;
   const documents = {
@@ -45,6 +59,9 @@ function setup(options: { count?: number; extraction?: ExtractionResult } = {}) 
       },
     ),
     markFailed: jest.fn().mockResolvedValue(undefined),
+    delete: jest.fn().mockResolvedValue(true),
+    startReindex: jest.fn().mockResolvedValue('started'),
+    find: jest.fn().mockResolvedValue(storedRecord()),
   };
   const extractor = {
     extract: jest.fn().mockResolvedValue(options.extraction ?? { ok: true, text: 'text' }),
@@ -233,5 +250,146 @@ describe('DocumentsService.list', () => {
     documents.list.mockResolvedValueOnce([doc('READY'), doc('PROCESSING')]);
     await service.list('ws-1', {});
     expect(trigger.kick).toHaveBeenCalledWith();
+  });
+});
+
+describe('DocumentsService.createText', () => {
+  it('stores an FAQ as "Q: …\nA: …" named "FAQ: <question>", queues it and kicks ingestion', async () => {
+    const { service, documents, ingestion, trigger } = setup();
+
+    const result = await service.createText('ws-1', {
+      question: 'Do you do teeth whitening?',
+      answer: 'Yes, from 800 EGP.',
+    });
+
+    const [workspaceId, drafts, limit] = documents.createWithinLimit.mock.calls[0] ?? [];
+    expect(workspaceId).toBe('ws-1');
+    expect(limit).toBe(MAX_DOCUMENTS_PER_WORKSPACE);
+    expect(drafts).toEqual([
+      {
+        name: 'FAQ: Do you do teeth whitening?',
+        type: 'TEXT',
+        status: 'PROCESSING',
+        content: 'Q: Do you do teeth whitening?\nA: Yes, from 800 EGP.',
+        sizeBytes: 'Q: Do you do teeth whitening?\nA: Yes, from 800 EGP.'.length,
+        error: null,
+      },
+    ]);
+    expect(result).toMatchObject({ id: 'doc-1', type: 'TEXT', status: 'PROCESSING' });
+    expect(result).not.toHaveProperty('content');
+    expect(ingestion.publish).toHaveBeenCalledWith('doc-1');
+    expect(trigger.kick).toHaveBeenCalledWith({ waitForRetries: true });
+  });
+
+  it('stores free text as written under its title, and measures bytes not characters', async () => {
+    const { service, documents } = setup();
+    await service.createText('ws-1', { title: 'ساعات العمل', text: 'من ١٠ صباحاً' });
+    const [, drafts] = documents.createWithinLimit.mock.calls[0] ?? [];
+    expect(drafts).toEqual([
+      expect.objectContaining({
+        name: 'ساعات العمل',
+        content: 'من ١٠ صباحاً',
+        sizeBytes: Buffer.byteLength('من ١٠ صباحاً', 'utf8'),
+      }),
+    ]);
+  });
+
+  it('keeps names unique and strips control characters from the title', async () => {
+    const { service, documents } = setup();
+    const duplicate = await service.createText('ws-1', { title: 'faq.txt', text: 'abc' });
+    expect(duplicate.name).toBe('faq.txt (2)');
+
+    await service.createText('ws-1', { title: 'Line\u0000one\ntwo', text: 'abc' });
+    const [, drafts] = documents.createWithinLimit.mock.calls[1] ?? [];
+    expect(drafts).toEqual([expect.objectContaining({ name: 'Line one two' })]);
+  });
+
+  it('cuts a very long question to the name limit', async () => {
+    const { service, documents } = setup();
+    await service.createText('ws-1', { question: 'q'.repeat(300), answer: 'abc' });
+    const [, drafts] = documents.createWithinLimit.mock.calls[0] ?? [];
+    const name = drafts?.[0]?.name ?? '';
+    expect(name).toHaveLength(200);
+    expect(name.endsWith('…')).toBe(true);
+  });
+
+  it('rejects with DOCUMENT_LIMIT_REACHED when the workspace is full', async () => {
+    const { service, documents, ingestion } = setup();
+    documents.createWithinLimit.mockResolvedValueOnce(null);
+    expect(await errorOf(service.createText('ws-1', { title: 'abc', text: 'abc' }))).toEqual({
+      status: 409,
+      code: 'DOCUMENT_LIMIT_REACHED',
+    });
+    expect(ingestion.publish).not.toHaveBeenCalled();
+  });
+
+  it('answers FAILED / ENQUEUE_FAILED when the job cannot be queued', async () => {
+    const { service, documents, ingestion } = setup();
+    ingestion.publish.mockRejectedValueOnce(new Error('queue down'));
+    const result = await service.createText('ws-1', { title: 'abc', text: 'abc' });
+    expect(result).toMatchObject({ status: 'FAILED', error: 'ENQUEUE_FAILED' });
+    expect(documents.markFailed).toHaveBeenCalledWith('ws-1', ['doc-1'], 'ENQUEUE_FAILED');
+  });
+});
+
+describe('DocumentsService.remove', () => {
+  it('deletes inside the workspace', async () => {
+    const { service, documents } = setup();
+    await expect(service.remove('ws-1', 'd1')).resolves.toBeUndefined();
+    expect(documents.delete).toHaveBeenCalledWith('ws-1', 'd1');
+  });
+
+  it('answers NOT_FOUND for a document outside the workspace', async () => {
+    const { service, documents } = setup();
+    documents.delete.mockResolvedValueOnce(false);
+    expect(await errorOf(service.remove('ws-1', 'other'))).toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
+});
+
+describe('DocumentsService.reindex', () => {
+  it('sets PROCESSING, queues the job, starts the drain and answers the document', async () => {
+    const { service, documents, ingestion, trigger } = setup();
+    const result = await service.reindex('ws-1', 'doc-9');
+    expect(documents.startReindex).toHaveBeenCalledWith('ws-1', 'doc-9');
+    expect(documents.find).toHaveBeenCalledWith('ws-1', 'doc-9');
+    expect(ingestion.publish).toHaveBeenCalledWith('doc-9');
+    expect(trigger.kick).toHaveBeenCalledWith({ waitForRetries: true });
+    expect(result).toMatchObject({ id: 'doc-9', status: 'PROCESSING' });
+  });
+
+  it('answers 409 when the document is already PROCESSING and queues nothing', async () => {
+    const { service, documents, ingestion } = setup();
+    documents.startReindex.mockResolvedValueOnce('busy');
+    expect(await errorOf(service.reindex('ws-1', 'doc-9'))).toEqual({
+      status: 409,
+      code: 'CONFLICT',
+    });
+    expect(ingestion.publish).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a document outside the workspace', async () => {
+    const { service, documents } = setup();
+    documents.startReindex.mockResolvedValueOnce('missing');
+    expect(await errorOf(service.reindex('ws-1', 'x'))).toEqual({ status: 404, code: 'NOT_FOUND' });
+  });
+
+  it('answers 404 when the document vanished right after it was flipped', async () => {
+    const { service, documents } = setup();
+    documents.find.mockResolvedValueOnce(null);
+    expect(await errorOf(service.reindex('ws-1', 'doc-9'))).toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('marks the document FAILED when the job cannot be queued', async () => {
+    const { service, documents, ingestion } = setup();
+    ingestion.publish.mockRejectedValueOnce(new Error('queue down'));
+    const result = await service.reindex('ws-1', 'doc-9');
+    expect(result).toMatchObject({ status: 'FAILED', error: 'ENQUEUE_FAILED' });
+    expect(documents.markFailed).toHaveBeenCalledWith('ws-1', ['doc-9'], 'ENQUEUE_FAILED');
   });
 });

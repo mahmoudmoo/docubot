@@ -51,4 +51,11 @@ describe('uniqueFileName', () => {
     expect(result).toHaveLength(DOCUMENT_NAME_MAX_LENGTH);
     expect(result.endsWith(' (2).pdf')).toBe(true);
   });
+
+  it('treats a dot in a title as punctuation when the title has no extension', () => {
+    const taken = new Set(['faq: do you take cards.']);
+    expect(uniqueFileName('FAQ: Do you take cards.', taken, { hasExtension: false })).toBe(
+      'FAQ: Do you take cards. (2)',
+    );
+  });
 });

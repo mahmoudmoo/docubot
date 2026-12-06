@@ -23,6 +23,8 @@ function setup(existingNames: string[] = []) {
     count: jest.fn().mockResolvedValue(3),
     findMany: jest.fn().mockResolvedValue([]),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+    findFirst: jest.fn().mockResolvedValue({ id: 'd1' }),
   };
   const prisma = {
     document,
@@ -92,5 +94,45 @@ describe('DocumentsRepository', () => {
       where: { workspaceId: 'ws-1', id: { in: ['d1'] } },
       data: { status: 'FAILED', error: 'ENQUEUE_FAILED' },
     });
+  });
+
+  it('delete: filters by id and workspace in the same statement', async () => {
+    const { document, repository } = setup();
+    await expect(repository.delete('ws-1', 'd1')).resolves.toBe(true);
+    expect(document.deleteMany).toHaveBeenCalledWith({ where: { id: 'd1', workspaceId: 'ws-1' } });
+
+    document.deleteMany.mockResolvedValueOnce({ count: 0 });
+    await expect(repository.delete('ws-2', 'd1')).resolves.toBe(false);
+  });
+
+  it('startReindex: flips a non-processing document of the workspace to PROCESSING', async () => {
+    const { document, repository } = setup();
+    await expect(repository.startReindex('ws-1', 'd1')).resolves.toBe('started');
+    expect(document.updateMany).toHaveBeenCalledWith({
+      where: { id: 'd1', workspaceId: 'ws-1', status: { not: 'PROCESSING' } },
+      data: { status: 'PROCESSING', error: null },
+    });
+    expect(document.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('startReindex: tells a busy document from a missing one', async () => {
+    const { document, repository } = setup();
+    document.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repository.startReindex('ws-1', 'd1')).resolves.toBe('busy');
+    expect(document.findFirst).toHaveBeenCalledWith({
+      where: { id: 'd1', workspaceId: 'ws-1' },
+      select: { id: true },
+    });
+
+    document.findFirst.mockResolvedValueOnce(null);
+    await expect(repository.startReindex('ws-1', 'x')).resolves.toBe('missing');
+  });
+
+  it('find: is scoped to the workspace', async () => {
+    const { document, repository } = setup();
+    await repository.find('ws-1', 'd1');
+    expect(document.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'd1', workspaceId: 'ws-1' } }),
+    );
   });
 });

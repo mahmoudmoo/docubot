@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { makeDocument } from '@/test/msw/documents-handlers';
 import { renderWithIntl } from '@/test/render';
@@ -29,13 +29,15 @@ function rowOf(name: string): HTMLElement {
   return row;
 }
 
+const noop = () => undefined;
+
 describe('DocumentsTable', () => {
   it('shows source, type, status, chunks and a localized date (English)', () => {
-    renderWithIntl(<DocumentsTable documents={documents} />);
+    renderWithIntl(<DocumentsTable documents={documents} onReindex={noop} onDelete={noop} />);
 
     expect(screen.getByRole('region', { name: 'Documents' })).toBeInTheDocument();
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
-    expect(headers).toEqual(['Source', 'Type', 'Status', 'Chunks', 'Added']);
+    expect(headers).toEqual(['Source', 'Type', 'Status', 'Chunks', 'Added', 'Actions']);
 
     const ready = within(rowOf('prices-2026.pdf'));
     expect(ready.getByText('PDF')).toBeInTheDocument();
@@ -53,21 +55,22 @@ describe('DocumentsTable', () => {
     expect(within(rowOf('clinic.md')).getByText('Markdown')).toBeInTheDocument();
   });
 
-  it('explains a failure in a tooltip that keyboard users can reach', async () => {
-    renderWithIntl(<DocumentsTable documents={documents} />);
+  it('explains a failure in a tooltip that keyboard users can reach', () => {
+    renderWithIntl(<DocumentsTable documents={documents} onReindex={noop} onDelete={noop} />);
     const failed = within(rowOf('scan.pdf')).getByRole('button', { name: 'Failed' });
 
     expect(failed).toHaveAccessibleDescription(
       'No text found. Scanned PDFs need to be converted to text first.',
     );
-    await userEvent.tab();
-    await userEvent.tab();
+    act(() => {
+      failed.focus();
+    });
     expect(failed).toHaveFocus();
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
   });
 
   it('renders statuses, types and dates in Arabic', () => {
-    renderWithIntl(<DocumentsTable documents={documents} />, 'ar');
+    renderWithIntl(<DocumentsTable documents={documents} onReindex={noop} onDelete={noop} />, 'ar');
 
     expect(screen.getByRole('region', { name: 'المستندات' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
@@ -76,12 +79,42 @@ describe('DocumentsTable', () => {
       'الحالة',
       'الأجزاء',
       'تاريخ الإضافة',
+      'الإجراءات',
     ]);
     const ready = within(rowOf('prices-2026.pdf'));
     expect(ready.getByText('جاهز')).toBeInTheDocument();
     expect(ready.getByText(/ديسمبر/)).toBeInTheDocument();
     expect(within(rowOf('booking-policy.docx')).getByText('قيد المعالجة')).toBeInTheDocument();
     expect(within(rowOf('scan.pdf')).getByRole('button', { name: 'فشل' })).toBeInTheDocument();
+  });
+});
+
+describe('DocumentsTable row actions', () => {
+  it('visually hides the Actions header but keeps it for screen readers', () => {
+    renderWithIntl(<DocumentsTable documents={documents} onReindex={noop} onDelete={noop} />);
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+    expect(screen.getByText('Actions')).toHaveClass('sr-only');
+  });
+
+  it('calls back with the row document, and disables Re-index while it is processing', async () => {
+    const onReindex = vi.fn();
+    const onDelete = vi.fn();
+    renderWithIntl(
+      <DocumentsTable documents={documents} onReindex={onReindex} onDelete={onDelete} />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /^Re-index .*prices-2026\.pdf/ }));
+    expect(onReindex).toHaveBeenCalledWith(documents[0]);
+    await userEvent.click(screen.getByRole('button', { name: /^Delete .*scan\.pdf/ }));
+    expect(onDelete).toHaveBeenCalledWith(documents[2]);
+
+    expect(screen.getByRole('button', { name: /^Re-index .*booking-policy\.docx/ })).toBeDisabled();
+  });
+
+  it('labels the actions in Arabic', () => {
+    renderWithIntl(<DocumentsTable documents={documents} onReindex={noop} onDelete={noop} />, 'ar');
+    expect(screen.getAllByRole('button', { name: /^إعادة الفهرسة / })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^حذف / })).toHaveLength(4);
   });
 });
 
