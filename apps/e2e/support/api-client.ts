@@ -25,4 +25,16 @@ export class ApiClient {
   signup(account: { name: string; email: string; password: string }): Promise<APIResponse> {
     return this.request.post('/auth/signup', { data: account });
   }
+
+  /** `POST /documents/text`: an FAQ (`question` + `answer`) or a titled free text (`title` + `text`). */
+  createTextDocument(
+    entry: { question: string; answer: string } | { title: string; text: string },
+  ): Promise<APIResponse> {
+    return this.request.post('/documents/text', { data: entry });
+  }
+
+  /** `GET /documents`: also kicks ingestion while documents are still processing. */
+  listDocuments(): Promise<APIResponse> {
+    return this.request.get('/documents');
+  }
 }
