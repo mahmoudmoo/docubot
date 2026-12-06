@@ -9,7 +9,7 @@ import type { Page, TestInfo } from '@playwright/test';
 /**
  * The Playground journey (DOC-14) against the fake AI. Each test signs up a fresh owner and adds
  * one short source: chatting writes conversations, so the shared seeded workspace stays
- * untouched, and the fake embeddings score long seeded chunks below the 0.70 threshold.
+ * untouched, and the fake embeddings score long seeded chunks below the 0.60 threshold.
  */
 
 const PRICES = {
@@ -63,7 +63,7 @@ test.describe('playground', () => {
     await expect(answer.locator('[dir]').first()).toHaveAttribute('dir', 'ltr');
     await expect(playground.chunks.first()).toContainText('prices-2026.pdf');
     const [best] = await playground.scores();
-    expect(best?.score).toBeGreaterThanOrEqual(0.7);
+    expect(best?.score).toBeGreaterThanOrEqual(0.6);
     expect(best).toMatchObject({ above: true, amber: false });
 
     // Narrow screens stack the retrieval panel under the chat.
@@ -91,7 +91,7 @@ test.describe('playground', () => {
     await expect(answer.locator('[dir]').first()).toHaveAttribute('dir', 'rtl');
     await expect(answer.getByTestId('message-source')).toHaveCount(0);
     const [best] = await playground.scores();
-    expect(best?.score).toBeLessThan(0.7);
+    expect(best?.score).toBeLessThan(0.6);
     expect(best).toMatchObject({ above: false, amber: true });
 
     await expectNoA11yViolations(page);

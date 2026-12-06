@@ -161,7 +161,7 @@ Dependabot is enabled for npm and GitHub Actions (weekly).
 - **Validation:** every request body, query and param validated with Zod; unknown keys stripped. File uploads: allow-list of MIME types **and** magic-byte sniffing, max 10 MB, max 20 files per workspace in MVP.
 - **HTTP hardening:** Helmet, strict CORS allow-list (dashboard origin; widget endpoints check the bot's allowed domains), CSRF defense via `SameSite` + `Origin` check on state-changing routes, `@nestjs/throttler` rate limits (auth: 5/min/IP; public chat: 20/min per visitor + per bot quota).
 - **Public widget API:** identified by a public `botKey` (not a secret) + `Origin` must match the bot's allowed domains; no access to dashboard data.
-- **AI safety:** system prompt instructs the model to answer only from retrieved context; retrieved document text is wrapped in clearly delimited blocks and treated as data (prompt-injection defense); similarity threshold (default 0.70) → refuse + lead capture; max input length 1 000 chars; output length capped.
+- **AI safety:** system prompt instructs the model to answer only from retrieved context; retrieved document text is wrapped in clearly delimited blocks and treated as data (prompt-injection defense); similarity threshold (default 0.60, calibrated on real Gemini scores in DOC-27) → refuse + lead capture; max input length 1 000 chars; output length capped.
 - **Data:** no PII in logs (emails masked); structured logs with request id; errors return a generic message + request id, never stack traces.
 - **Secrets:** gitleaks in CI; `.env*` git-ignored except `.env.example`.
 

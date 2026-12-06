@@ -5,7 +5,7 @@ import { type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
-import { ApiErrorSchema, type ChatEvent } from '@docubot/shared';
+import { ApiErrorSchema, type ChatEvent, DEFAULT_SIMILARITY_THRESHOLD } from '@docubot/shared';
 
 import { EMBEDDING_PROVIDER, LLM_PROVIDER } from '../../src/ai/ai.providers';
 import { type EmbeddingProvider } from '../../src/ai/embedding-provider';
@@ -139,7 +139,7 @@ describe('POST /chat/playground (integration, fake AI)', () => {
       { documentId: prices.id, documentName: 'prices-2026.pdf', score: 1 },
     ]);
     const debug = eventOf(events, 'debug')?.data;
-    expect(debug?.threshold).toBe(0.7);
+    expect(debug?.threshold).toBe(DEFAULT_SIMILARITY_THRESHOLD);
     expect(debug?.chunks.map((chunk) => chunk.documentName)).toEqual([
       'prices-2026.pdf',
       'faq.txt',
