@@ -26,6 +26,7 @@ const AI_PROVIDERS = Symbol('AI_PROVIDERS');
           AI_PROVIDER: config.get('AI_PROVIDER'),
           GEMINI_API_KEY: config.get('GEMINI_API_KEY'),
           GEMINI_EMBEDDING_MODEL: config.get('GEMINI_EMBEDDING_MODEL'),
+          GEMINI_CHAT_MODEL: config.get('GEMINI_CHAT_MODEL'),
         }),
     },
     {

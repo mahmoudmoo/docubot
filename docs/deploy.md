@@ -66,9 +66,10 @@ Values are never committed. `.env.example` documents every variable with a safe 
 | Variable                     | Value / notes                                                                                                                                                                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`               | Neon **pooled** connection string (`…-pooler…neon.tech/…?sslmode=require`). The app never uses the direct URL.                                                                                                                                                                  |
-| `AI_PROVIDER`                | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Embeddings use Gemini (DOC-11); answer generation arrives with DOC-13 (until then the chat endpoints fail, everything else works).                                                                         |
+| `AI_PROVIDER`                | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Embeddings (DOC-11) and chat answers (DOC-13) use Gemini.                                                                                                                                                  |
 | `GEMINI_API_KEY`             | **Secret, runtime only. Required with `AI_PROVIDER=gemini`** (the API refuses to boot without it). Google AI Studio key; used only server-side in the `x-goog-api-key` header to `generativelanguage.googleapis.com`, never logged.                                             |
 | `GEMINI_EMBEDDING_MODEL`     | Optional, runtime. Defaults to `gemini-embedding-001` (asked for 768-dim vectors). Change only together with a re-index.                                                                                                                                                        |
+| `GEMINI_CHAT_MODEL`          | Optional, runtime (not a secret). Defaults to `gemini-3.5-flash-lite` (fast first token, minimal thinking so the 400-token output cap is spent on the answer). Set only to switch models.                                                                                       |
 | `CRON_SECRET`                | Optional **Secret**, runtime only, ≥ 16 chars. Vercel Cron sends it as `Authorization: Bearer …` to `GET /internal/ingestion/drain` (daily safety net). Unset: that route answers 401 to everyone; uploads and dashboard polling still process documents.                       |
 | `LOG_LEVEL`                  | `info`                                                                                                                                                                                                                                                                          |
 | `CORS_ORIGINS`               | `https://docubot-web.vercel.app,https://docubot-web-*-mahmoud-ashraf2.vercel.app` (production + previews, see [CORS](#cors))                                                                                                                                                    |
@@ -108,8 +109,11 @@ Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
   sees them). Document uploads (DOC-10) are therefore capped at **4 MB per file** (`MAX_DOCUMENT_BYTES`,
   checked by the dashboard and the API) and the dashboard sends one file per request. Raising the limit means
   uploading to object storage directly instead of through the function.
-- **Response duration:** Hobby functions run up to 300 s with Fluid compute; SSE answers (DOC-13) must
-  finish well within that.
+- **Response duration:** Hobby functions run up to 300 s with Fluid compute. A chat answer (SSE, DOC-13) is
+  bounded by a 15 s embedding budget plus a 30 s generation timeout. Vercel Functions stream `res.write()`
+  chunks as they are written; the stream sets `Cache-Control: no-cache, no-transform` and
+  `X-Accel-Buffering: no` so the Next.js `/api` rewrite and any proxy pass it through uncompressed and
+  unbuffered.
 - **No in-memory state across requests.** Instances are reused (Fluid compute) but can disappear at any
   time and run in parallel. Rate limits, sessions and caches must live in Postgres or cookies.
 - **Database connections:** use the Neon **pooled** URL (`DATABASE_URL`). Each instance keeps a small `pg`

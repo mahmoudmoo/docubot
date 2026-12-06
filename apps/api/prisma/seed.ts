@@ -21,6 +21,8 @@ const SeedEnvSchema = z.object({
   AI_PROVIDER: z.enum(AI_PROVIDERS).default('fake'),
   GEMINI_API_KEY: z.string().trim().min(1).optional(),
   GEMINI_EMBEDDING_MODEL: z.string().trim().min(1).default('gemini-embedding-001'),
+  // Unused by the seed (it only embeds), but part of the provider factory's input.
+  GEMINI_CHAT_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
 });
 
 async function main(): Promise<void> {
