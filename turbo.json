@@ -15,7 +15,14 @@
         "!**/*.test.tsx",
         "!**/*.int-spec.ts"
       ],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**",
+        "public/widget.js",
+        "public/widget-version.json",
+        "public/widget-fonts/**"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^build"],

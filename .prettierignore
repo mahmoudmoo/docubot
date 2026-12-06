@@ -8,3 +8,6 @@ pnpm-lock.yaml
 **/next-env.d.ts
 docs/design
 **/src/generated
+# Widget bundle copied into the web app at build time (apps/web/scripts/copy-widget.mjs)
+apps/web/public/widget.js
+apps/web/public/widget-version.json

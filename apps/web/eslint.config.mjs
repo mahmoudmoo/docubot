@@ -49,6 +49,8 @@ const docubot = {
 };
 
 export default [
+  // Generated at build time by scripts/copy-widget.mjs from apps/widget (linted there).
+  { ignores: ['public/widget.js'] },
   ...react({ tsconfigRootDir: import.meta.dirname, next: true }),
   {
     files: ['src/**/*.{ts,tsx}'],
