@@ -351,3 +351,24 @@ Messages: up to the last 4 messages of the conversation (user / assistant), then
 rule 5 declares it inert. The question is escaped too. `FakeAiProvider` has an injection-sensitive mode — it obeys
 "ignore previous instructions" when that text escapes the document blocks or when rule 5 is missing — so the
 integration test fails if either defense regresses.
+
+## Conversations and feedback
+
+`ChatEngine` writes the `Conversation` and `Message` rows; the `conversations` module
+(`apps/api/src/conversations/`) reads them and owns answer feedback. All routes are workspace-scoped from the
+token, so another tenant's id is a 404.
+
+| Method | Path                     | Notes                                                                                  |
+| ------ | ------------------------ | -------------------------------------------------------------------------------------- |
+| GET    | `/conversations`         | `?filter=all\|unanswered\|negative&cursor=&limit=20` (max 50); `{ items, nextCursor }` |
+| GET    | `/conversations/:id`     | summary + messages oldest first + `leadEmail`                                          |
+| PATCH  | `/messages/:id/feedback` | `{ feedback: UP\|DOWN\|NONE }`; assistant messages only (400 otherwise), idempotent    |
+
+- **Pagination** is keyset on `(lastMessageAt desc, id desc)`. The cursor is an opaque base64url of that key, so
+  ties on the timestamp neither repeat nor skip rows; a malformed cursor is a 400.
+- **Filters**: `unanswered` = `status = UNANSWERED` (set sticky by a fallback answer), `negative` =
+  `hasNegativeFeedback`.
+- **`hasNegativeFeedback`** is recomputed from the messages (any `DOWN`) in the same transaction as the rating,
+  under a per-conversation advisory lock, so `DOWN` back to `NONE` clears it unless another answer is still down.
+- Lead emails are returned only to the owning workspace; `leadEmail` is in the log redaction list.
+- The widget's public feedback endpoint (DOC-17) will call `ConversationsService.setFeedback`.

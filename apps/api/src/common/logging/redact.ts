@@ -7,6 +7,7 @@
  */
 const SENSITIVE_KEYS = [
   'email',
+  'leadEmail',
   'password',
   'passwordHash',
   'authorization',

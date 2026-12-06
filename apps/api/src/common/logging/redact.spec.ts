@@ -73,4 +73,12 @@ describe('log redaction', () => {
     });
     expect(JSON.stringify(line)).not.toMatch(/jwt-value|refresh-value|secret-hash|abc123/);
   });
+
+  it('redacts lead emails', () => {
+    const { logger, lines } = captureLogger();
+
+    logger.info({ conversation: { id: 'c1', leadEmail: 'lead@example.com' } });
+
+    expect(lines()[0]).toMatchObject({ conversation: { id: 'c1', leadEmail: REDACTED } });
+  });
 });
