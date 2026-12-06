@@ -176,7 +176,16 @@ jobs:
       - uses: ./.github/actions/setup-workspace
         with:
           turbo-cache-key: build
+      # The widget's build ends with `size-limit`, which fails it above 25 KB gzipped (DOC-17).
       - run: pnpm build
+      - name: Widget bundle size
+        run: |
+          {
+            echo '## Widget bundle size'
+            echo '```'
+            pnpm --silent --filter @docubot/widget size
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   security:
     name: security
