@@ -3,6 +3,7 @@ import {
   DEFAULT_MAX_CHUNK_CHARS,
   DEFAULT_OVERLAP_CHARS,
   estimateTokens,
+  isTitleLine,
   MIN_CHUNK_CHARS,
 } from './chunker';
 
@@ -16,9 +17,9 @@ function wordsAreWhole(chunk: string, source: Set<string>): boolean {
 }
 
 describe('chunkText', () => {
-  it('uses ~800-token chunks with ~120 tokens of overlap by default', () => {
-    expect(DEFAULT_MAX_CHUNK_CHARS).toBe(3200);
-    expect(DEFAULT_OVERLAP_CHARS).toBe(480);
+  it('uses ~250-token chunks with 15 % overlap by default', () => {
+    expect(DEFAULT_MAX_CHUNK_CHARS).toBe(1000);
+    expect(DEFAULT_OVERLAP_CHARS).toBe(150);
     expect(MIN_CHUNK_CHARS).toBe(40);
     expect(estimateTokens('a'.repeat(9))).toBe(3);
   });
@@ -100,7 +101,7 @@ describe('chunkText', () => {
       const firstWord = current.slice(0, current.indexOf(' '));
       const overlap = previous.slice(previous.lastIndexOf(` ${firstWord} `) + 1);
       expect(current.startsWith(overlap)).toBe(true);
-      expect(overlap.length).toBeGreaterThan(400);
+      expect(overlap.length).toBeGreaterThan(100);
       expect(overlap.length).toBeLessThanOrEqual(DEFAULT_OVERLAP_CHARS);
     }
   });
@@ -111,11 +112,19 @@ describe('chunkText', () => {
     expect(chunks.map((chunk) => chunk.content.length)).toEqual([100, 100, 50]);
   });
 
-  it('drops fragments under 40 characters when the document has other chunks', () => {
+  it('joins a fragment under 40 characters to the topic before it in the same script', () => {
     const text = `${words(20, 'long')}\n\nPage 2`;
-    const chunks = chunkText(text, { maxChars: 135, overlapChars: 0 });
 
-    expect(chunks.map((chunk) => chunk.content)).toEqual([words(20, 'long')]);
+    expect(chunkText(text).map((chunk) => chunk.content)).toEqual([
+      `${words(20, 'long')}\n\nPage 2`,
+    ]);
+  });
+
+  it('drops a lone line under 40 characters when nothing of its script is next to it', () => {
+    const arabic = 'عيادة سمايل كير لطب الأسنان في مدينة نصر بالقاهرة.';
+    const chunks = chunkText(`${arabic}\n\nPage 2`);
+
+    expect(chunks.map((chunk) => chunk.content)).toEqual([arabic]);
   });
 
   describe('Markdown', () => {
@@ -149,11 +158,120 @@ describe('chunkText', () => {
       expect(contents.at(-1)).toMatch(/^## مواعيد العمل\n\nمن السبت/);
     });
 
-    it('treats headings as plain text when the document is not Markdown', () => {
-      const chunks = chunkText(markdown, { maxChars: 4000 });
+    it('does not prefix chunks with `#` lines when the document is not Markdown', () => {
+      const chunks = chunkText(markdown, { maxChars: 400, overlapChars: 0 });
 
-      expect(chunks).toHaveLength(1);
-      expect(chunks[0]?.content.startsWith('Smile Care')).toBe(true);
+      expect(chunks.length).toBeGreaterThan(2);
+      for (const { content } of chunks) {
+        expect(markdown.includes(content)).toBe(true);
+      }
+    });
+  });
+
+  describe('topic-focused chunks (DOC-27)', () => {
+    /** The shape of the owner's production file: EN sections, then the same in Arabic. */
+    const clinic = [
+      'Smile Care Dental Clinic',
+      'Opening hours\nSaturday to Thursday from 10 AM to 10 PM. Friday from 2 PM to 10 PM.',
+      'Location\n15 Abbas El Akkad Street, Nasr City, Cairo, second floor.',
+      'Prices\nCheck-up: 300 EGP. Scaling and polishing: 500 EGP. Teeth whitening: 2,000 EGP.',
+      'Booking\nBook by phone or WhatsApp on 0100 000 0000, or through the chat on our website.',
+      'مواعيد العمل\nمن السبت للخميس من 10 الصبح لـ 10 بالليل، والجمعة من 2 الضهر لـ 10 بالليل.',
+      'العنوان\n15 شارع عباس العقاد، مدينة نصر، القاهرة، الدور التاني.',
+      'الأسعار\nالكشف بـ 300 جنيه، والتنظيف بـ 500 جنيه، وتبييض الأسنان بـ 2000 جنيه.',
+      'الحجز\nاحجز بالتليفون أو واتساب على 0100 000 0000 أو من الشات على موقعنا.',
+    ].join('\n\n');
+
+    it('gives each section of a short bilingual file its own chunk', () => {
+      const contents = chunkText(clinic).map((chunk) => chunk.content);
+
+      // The old chunker packed the whole ~900-character file into one chunk.
+      expect(contents).toHaveLength(8);
+      expect(contents[0]).toBe(
+        'Smile Care Dental Clinic\n\nOpening hours\nSaturday to Thursday from 10 AM to 10 PM. Friday from 2 PM to 10 PM.',
+      );
+      expect(contents[2]).toMatch(/^Prices\nCheck-up: 300 EGP/);
+      expect(contents[4]).toMatch(/^مواعيد العمل\n/);
+      expect(contents[6]).toMatch(/^الأسعار\nالكشف بـ 300 جنيه/);
+    });
+
+    it('never puts Arabic and English sections in one chunk', () => {
+      for (const { content } of chunkText(clinic)) {
+        const arabic = /\p{Script=Arabic}/u.test(content);
+        const latin = /\p{Script=Latin}/u.test(content);
+        expect(arabic && latin).toBe(false);
+      }
+    });
+
+    it('splits a bilingual paragraph into its English and Arabic lines', () => {
+      const text =
+        'How to book\nYou can book by phone, by WhatsApp, or through the chat on our website.\n' +
+        'تقدر تحجز بالتليفون أو واتساب أو من الشات على الموقع.\n+20 100 000 0004';
+
+      expect(chunkText(text).map((chunk) => chunk.content)).toEqual([
+        'How to book\nYou can book by phone, by WhatsApp, or through the chat on our website.',
+        'تقدر تحجز بالتليفون أو واتساب أو من الشات على الموقع.\n+20 100 000 0004',
+      ]);
+    });
+
+    it('joins a heading on its own paragraph to the paragraph after it, once', () => {
+      const text = [
+        'Opening hours',
+        'Saturday to Thursday 10 AM – 10 PM',
+        'Location',
+        'Abbas El Akkad Street, Nasr City, Cairo.',
+      ].join('\n\n');
+
+      expect(chunkText(text).map((chunk) => chunk.content)).toEqual([
+        'Opening hours\n\nSaturday to Thursday 10 AM – 10 PM',
+        'Location\n\nAbbas El Akkad Street, Nasr City, Cairo.',
+      ]);
+    });
+
+    it('keeps packing paragraphs of one topic until the next heading', () => {
+      const text = [
+        'Cancellation policy',
+        'Cancel at least 24 hours before your appointment, free of charge.',
+        'Later cancellations are charged 100 EGP, deducted from your next visit.',
+        'Insurance:\nWe work with MedNet, GlobeMed, AXA and Allianz.',
+      ].join('\n\n');
+
+      expect(chunkText(text).map((chunk) => chunk.content)).toEqual([
+        'Cancellation policy\n\nCancel at least 24 hours before your appointment, free of charge.\n\n' +
+          'Later cancellations are charged 100 EGP, deducted from your next visit.',
+        'Insurance:\nWe work with MedNet, GlobeMed, AXA and Allianz.',
+      ]);
+    });
+
+    it('keeps a short section with its heading, and a doc of short sections whole', () => {
+      const text = 'Location\nNasr City.\n\nمواعيد العمل\nالسبت ١٠-١٠';
+
+      expect(chunkText(text).map((chunk) => chunk.content)).toEqual([
+        'Location\nNasr City.',
+        'مواعيد العمل\nالسبت ١٠-١٠',
+      ]);
+    });
+  });
+
+  describe('isTitleLine', () => {
+    it.each(['Opening hours', 'Prices:', 'مواعيد العمل', 'How to book', 'Q&A'])(
+      'treats "%s" as a heading',
+      (line) => {
+        expect(isTitleLine(line)).toBe(true);
+      },
+    );
+
+    it.each([
+      'We open at 9 AM.',
+      'بتعملوا تبييض أسنان؟',
+      '- Friday: closed',
+      '1. Call us',
+      '2026',
+      'x',
+      'A line that is far too long to be a heading because headings are short',
+      'one two three four five six seven eight nine',
+    ])('treats "%s" as text', (line) => {
+      expect(isTitleLine(line)).toBe(false);
     });
   });
 });
