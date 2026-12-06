@@ -69,7 +69,7 @@
       },
       "documents": {
         "pill": "Documents",
-        "title": "Add your documents"
+        "title": "Upload your first documents"
       },
       "bot": {
         "pill": "Bot",
@@ -99,13 +99,66 @@
     },
     "errors": {
       "generic": "Something went wrong. Please try again."
+    },
+    "documents": {
+      "intro": "FAQs, price lists, policies, guides. PDF, DOCX, TXT or MD — up to {maxMb} MB each.",
+      "listLabel": "Uploaded documents",
+      "skip": "Skip for now"
     }
   },
   "dashboard": {
     "title": "Dashboard"
   },
   "kb": {
-    "title": "Knowledge base"
+    "title": "Knowledge base",
+    "subtitle": "The bot answers only from these sources.",
+    "addText": "Add text / FAQ",
+    "upload": "Upload files",
+    "empty": "No documents yet — upload your FAQs, price lists or policies.",
+    "loading": "Loading documents",
+    "loadError": "We could not load your documents.",
+    "retry": "Try again",
+    "tableLabel": "Documents",
+    "columns": {
+      "source": "Source",
+      "type": "Type",
+      "status": "Status",
+      "chunks": "Chunks",
+      "added": "Added"
+    },
+    "types": {
+      "PDF": "PDF",
+      "DOCX": "Word",
+      "TXT": "Text",
+      "MD": "Markdown",
+      "TEXT": "Text / FAQ"
+    },
+    "status": {
+      "READY": "Ready",
+      "PROCESSING": "Processing",
+      "FAILED": "Failed"
+    },
+    "notCounted": "Not counted yet",
+    "documentErrors": {
+      "NO_TEXT_FOUND": "No text found. Scanned PDFs need to be converted to text first.",
+      "EXTRACTION_TIMEOUT": "Reading this file took too long.",
+      "EXTRACTION_FAILED": "This file could not be read.",
+      "ENQUEUE_FAILED": "Processing could not start. Upload the file again.",
+      "unknown": "Processing failed."
+    },
+    "uploader": {
+      "dropzone": "Drop files here or click to upload",
+      "hint": "PDF, DOCX, TXT or MD — up to {maxMb} MB each.",
+      "progressLabel": "Uploads",
+      "uploading": "Uploading",
+      "uploaded": "Uploaded",
+      "errors": {
+        "UNSUPPORTED_FILE_TYPE": "{name}: only PDF, DOCX, TXT and MD files are supported.",
+        "FILE_TOO_LARGE": "{name} is larger than {maxMb} MB.",
+        "DOCUMENT_LIMIT_REACHED": "{name}: you have reached the limit of {max} documents.",
+        "generic": "{name} could not be uploaded. Please try again."
+      }
+    }
   },
   "playground": {
     "title": "Playground"

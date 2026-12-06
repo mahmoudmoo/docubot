@@ -14,6 +14,14 @@ export const ErrorCode = {
   CONFLICT: 'CONFLICT',
   RATE_LIMITED: 'RATE_LIMITED',
   BAD_REQUEST: 'BAD_REQUEST',
+  /** Upload whose extension, declared MIME type or actual bytes are not an accepted document. */
+  UNSUPPORTED_FILE_TYPE: 'UNSUPPORTED_FILE_TYPE',
+  /** Upload above the per-file size limit (`MAX_DOCUMENT_BYTES`). */
+  FILE_TOO_LARGE: 'FILE_TOO_LARGE',
+  /** More files in one upload request than `MAX_FILES_PER_UPLOAD`, or none at all. */
+  TOO_MANY_FILES: 'TOO_MANY_FILES',
+  /** The workspace already holds `MAX_DOCUMENTS_PER_WORKSPACE` documents. */
+  DOCUMENT_LIMIT_REACHED: 'DOCUMENT_LIMIT_REACHED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 

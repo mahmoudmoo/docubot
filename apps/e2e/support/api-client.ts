@@ -20,4 +20,9 @@ export class ApiClient {
   login(credentials: { email: string; password: string }): Promise<APIResponse> {
     return this.request.post('/auth/login', { data: credentials });
   }
+
+  /** `POST /auth/signup`: a brand-new owner and workspace; sets the session cookies like login. */
+  signup(account: { name: string; email: string; password: string }): Promise<APIResponse> {
+    return this.request.post('/auth/signup', { data: account });
+  }
 }

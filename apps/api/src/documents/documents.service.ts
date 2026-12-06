@@ -1,0 +1,145 @@
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
+
+import {
+  type Document,
+  DocumentErrorCode,
+  ErrorCode,
+  type ListDocumentsQuery,
+  MAX_DOCUMENTS_PER_WORKSPACE,
+  MAX_FILES_PER_UPLOAD,
+} from '@docubot/shared';
+
+import { type DocumentRecord, DocumentsRepository, type NewDocument } from './documents.repository';
+import { TextExtractor } from './extraction/text-extractor';
+import { IngestionPublisher } from './ingestion/ingestion.publisher';
+import { sanitizeFileName, uniqueFileName } from './upload/file-name';
+import { type IncomingFile, isIncomingFile, validateUpload } from './upload/file-validator';
+
+function toDocument(record: DocumentRecord): Document {
+  return { ...record, createdAt: record.createdAt.toISOString() };
+}
+
+function limitReached(): ConflictException {
+  return new ConflictException({
+    code: ErrorCode.DOCUMENT_LIMIT_REACHED,
+    message: `A workspace can hold at most ${MAX_DOCUMENTS_PER_WORKSPACE} documents`,
+  });
+}
+
+/**
+ * The knowledge base's documents: upload (validate → extract text → store → queue ingestion)
+ * and listing. The workspace id always comes from the authenticated principal (Standards §10).
+ */
+@Injectable()
+export class DocumentsService {
+  private readonly logger = new Logger(DocumentsService.name);
+
+  constructor(
+    private readonly documents: DocumentsRepository,
+    private readonly extractor: TextExtractor,
+    private readonly ingestion: IngestionPublisher,
+  ) {}
+
+  /** Documents of the workspace, newest first, optionally filtered by status. */
+  async list(workspaceId: string, query: ListDocumentsQuery): Promise<Document[]> {
+    return (await this.documents.list(workspaceId, query.status)).map(toDocument);
+  }
+
+  /**
+   * Stores uploaded files as documents.
+   *
+   * The batch is all-or-nothing for request errors: one invalid file rejects the whole request
+   * before anything is stored, so the owner never ends up with half an upload. A file that is
+   * valid but has no extractable text (scanned PDF) or cannot be parsed is stored as `FAILED`
+   * with the reason, so the owner sees what happened to it. Readable files are stored as
+   * `PROCESSING` and queued for ingestion (DOC-11). The uploaded bytes are never stored.
+   *
+   * @throws BadRequestException `VALIDATION_ERROR` without files, `TOO_MANY_FILES` above the limit.
+   * @throws PayloadTooLargeException / UnsupportedMediaTypeException from the file validator.
+   * @throws ConflictException `DOCUMENT_LIMIT_REACHED` when the workspace would exceed its quota.
+   */
+  async upload(workspaceId: string, uploaded: unknown): Promise<Document[]> {
+    // Threat: parameter tampering. Only an array of real files (as Multer builds it) is accepted,
+    // so a string or object smuggled in by a misconfigured parser is never treated as files.
+    const files: IncomingFile[] = Array.isArray(uploaded) ? uploaded.filter(isIncomingFile) : [];
+    if (files.length === 0) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Attach at least one file in the "files" field',
+      });
+    }
+    if (files.length > MAX_FILES_PER_UPLOAD) {
+      throw new BadRequestException({
+        code: ErrorCode.TOO_MANY_FILES,
+        message: `Upload at most ${MAX_FILES_PER_UPLOAD} files at a time`,
+      });
+    }
+
+    const validated = files.map((file) => ({ file, type: validateUpload(file) }));
+    // Cheap early answer before spending time on extraction; re-checked atomically on insert.
+    if ((await this.documents.count(workspaceId)) + files.length > MAX_DOCUMENTS_PER_WORKSPACE) {
+      throw limitReached();
+    }
+
+    const drafts: NewDocument[] = [];
+    // One file at a time keeps peak memory at one parsed document.
+    for (const { file, type } of validated) {
+      const result = await this.extractor.extract(type, file.buffer);
+      drafts.push({
+        name: sanitizeFileName(file.originalname),
+        type,
+        status: result.ok ? 'PROCESSING' : 'FAILED',
+        content: result.text ?? '',
+        sizeBytes: file.size,
+        error: result.error ?? null,
+      });
+    }
+
+    const created = await this.documents.createWithinLimit(
+      workspaceId,
+      drafts,
+      MAX_DOCUMENTS_PER_WORKSPACE,
+      (existingNames) => {
+        const taken = new Set(existingNames.map((name) => name.toLowerCase()));
+        return drafts.map((draft) => uniqueFileName(draft.name, taken));
+      },
+    );
+    if (!created) {
+      throw limitReached();
+    }
+
+    return (await this.queueIngestion(workspaceId, created)).map(toDocument);
+  }
+
+  /**
+   * Queues every `PROCESSING` document. A document whose job cannot be queued is marked
+   * `FAILED` (`ENQUEUE_FAILED`) rather than left `PROCESSING` forever with nothing to finish it.
+   */
+  private async queueIngestion(
+    workspaceId: string,
+    created: DocumentRecord[],
+  ): Promise<DocumentRecord[]> {
+    const failed: string[] = [];
+    for (const document of created) {
+      if (document.status !== 'PROCESSING') {
+        continue;
+      }
+      try {
+        await this.ingestion.publish(document.id);
+      } catch (error) {
+        this.logger.error({ err: error, documentId: document.id }, 'Could not queue ingestion');
+        failed.push(document.id);
+      }
+    }
+    if (failed.length === 0) {
+      return created;
+    }
+
+    await this.documents.markFailed(workspaceId, failed, DocumentErrorCode.ENQUEUE_FAILED);
+    return created.map((document) =>
+      failed.includes(document.id)
+        ? { ...document, status: 'FAILED', error: DocumentErrorCode.ENQUEUE_FAILED }
+        : document,
+    );
+  }
+}

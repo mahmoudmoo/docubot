@@ -20,6 +20,10 @@ const config = {
           transform: { legacyDecorator: true, decoratorMetadata: true },
           target: 'es2022',
         },
+        // Keep import() native: unpdf and pg-boss are ESM-only and loaded with a dynamic import
+        // (see pdf-text.ts). The test scripts run Jest with --experimental-vm-modules so Jest can
+        // serve those imports.
+        module: { type: 'commonjs', ignoreDynamic: true },
       },
     ],
   },

@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { ToastProvider } from '@/components/ui/toast';
 import { getDirection, routing } from '@/i18n/routing';
+import { QueryProvider } from '@/lib/query/query-provider';
 
 import { inter, plexArabic } from '../fonts';
 
@@ -37,7 +38,9 @@ export default async function LocaleLayout({ children, params }: Readonly<Locale
     >
       <body>
         <NextIntlClientProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <QueryProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </QueryProvider>
         </NextIntlClientProvider>
       </body>
     </html>

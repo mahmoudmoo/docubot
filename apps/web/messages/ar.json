@@ -69,7 +69,7 @@
       },
       "documents": {
         "pill": "المستندات",
-        "title": "أضف مستنداتك"
+        "title": "ارفع مستنداتك الأولى"
       },
       "bot": {
         "pill": "البوت",
@@ -99,13 +99,66 @@
     },
     "errors": {
       "generic": "حدث خطأ ما. حاول مرة أخرى."
+    },
+    "documents": {
+      "intro": "الأسئلة الشائعة، قوائم الأسعار، السياسات، الأدلة. PDF أو DOCX أو TXT أو MD — حتى {maxMb} ميجابايت لكل ملف.",
+      "listLabel": "المستندات المرفوعة",
+      "skip": "تخطَّ الآن"
     }
   },
   "dashboard": {
     "title": "لوحة التحكم"
   },
   "kb": {
-    "title": "قاعدة المعرفة"
+    "title": "قاعدة المعرفة",
+    "subtitle": "يجيب البوت من هذه المصادر فقط.",
+    "addText": "إضافة نص / أسئلة شائعة",
+    "upload": "رفع ملفات",
+    "empty": "لا توجد مستندات بعد — ارفع أسئلتك الشائعة أو قوائم الأسعار أو السياسات.",
+    "loading": "جارٍ تحميل المستندات",
+    "loadError": "تعذّر تحميل مستنداتك.",
+    "retry": "حاول مرة أخرى",
+    "tableLabel": "المستندات",
+    "columns": {
+      "source": "المصدر",
+      "type": "النوع",
+      "status": "الحالة",
+      "chunks": "الأجزاء",
+      "added": "تاريخ الإضافة"
+    },
+    "types": {
+      "PDF": "PDF",
+      "DOCX": "Word",
+      "TXT": "نص",
+      "MD": "Markdown",
+      "TEXT": "نص / أسئلة شائعة"
+    },
+    "status": {
+      "READY": "جاهز",
+      "PROCESSING": "قيد المعالجة",
+      "FAILED": "فشل"
+    },
+    "notCounted": "لم يُحسب بعد",
+    "documentErrors": {
+      "NO_TEXT_FOUND": "لم يُعثر على نص. ملفات PDF الممسوحة ضوئيًا تحتاج إلى تحويلها إلى نص أولًا.",
+      "EXTRACTION_TIMEOUT": "استغرقت قراءة هذا الملف وقتًا طويلًا.",
+      "EXTRACTION_FAILED": "تعذّرت قراءة هذا الملف.",
+      "ENQUEUE_FAILED": "تعذّر بدء المعالجة. ارفع الملف مرة أخرى.",
+      "unknown": "فشلت المعالجة."
+    },
+    "uploader": {
+      "dropzone": "أفلت الملفات هنا أو انقر للرفع",
+      "hint": "PDF أو DOCX أو TXT أو MD — حتى {maxMb} ميجابايت لكل ملف.",
+      "progressLabel": "عمليات الرفع",
+      "uploading": "جارٍ الرفع",
+      "uploaded": "تم الرفع",
+      "errors": {
+        "UNSUPPORTED_FILE_TYPE": "{name}: الملفات المدعومة هي PDF وDOCX وTXT وMD فقط.",
+        "FILE_TOO_LARGE": "حجم {name} أكبر من {maxMb} ميجابايت.",
+        "DOCUMENT_LIMIT_REACHED": "{name}: وصلت إلى الحد الأقصى وهو {max} مستندًا.",
+        "generic": "تعذّر رفع {name}. حاول مرة أخرى."
+      }
+    }
   },
   "playground": {
     "title": "ساحة التجربة"
