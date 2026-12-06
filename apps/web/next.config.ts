@@ -22,6 +22,36 @@ const nextConfig: NextConfig = {
   rewrites() {
     return Promise.resolve([{ source: '/api/:path*', destination: `${apiUrl}/:path*` }]);
   },
+  /**
+   * The embeddable widget (`public/widget.js`, copied from apps/widget by scripts/copy-widget.mjs).
+   * `widget.js?v=<content hash>` is immutable for a year; the bare URL revalidates every 5 minutes
+   * so snippets without a hash still pick up new releases. The widget's fonts are fetched
+   * cross-origin from customer sites, which browsers only allow for fonts with CORS headers.
+   */
+  headers() {
+    const immutable = 'public, max-age=31536000, immutable';
+    return Promise.resolve([
+      {
+        source: '/widget.js',
+        has: [{ type: 'query' as const, key: 'v' }],
+        headers: [{ key: 'Cache-Control', value: immutable }],
+      },
+      {
+        source: '/widget.js',
+        missing: [{ type: 'query' as const, key: 'v' }],
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=300, stale-while-revalidate=86400' },
+        ],
+      },
+      {
+        source: '/widget-fonts/:file*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' },
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+        ],
+      },
+    ]);
+  },
 };
 
 export default withNextIntl(nextConfig);

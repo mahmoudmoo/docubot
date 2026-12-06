@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { defineConfig, devices } from '@playwright/test';
 
-import { API_URL, E2E_DATABASE_URL, isCI, WEB_URL } from './support/env';
+import { API_URL, E2E_DATABASE_URL, HOST_SITE_URL, isCI, WEB_URL } from './support/env';
 
 /**
  * DocuBot E2E harness (see docs/testing.md).
@@ -72,6 +72,17 @@ export default defineConfig({
       // The dev-only /[locale]/_ui UI kit page is a 404 in production unless this is set;
       // axe scans it against the production build.
       env: { ENABLE_UI_KIT: 'true' },
+    },
+    {
+      // A stand-in customer website that embeds the widget (tests/widget.spec.ts).
+      command: 'node support/host-site.mjs',
+      url: `${HOST_SITE_URL}/health`,
+      reuseExistingServer: !isCI,
+      timeout: 30_000,
+      env: {
+        HOST_SITE_PORT: new URL(HOST_SITE_URL).port,
+        WIDGET_SRC: `${WEB_URL}/widget.js`,
+      },
     },
   ],
 });

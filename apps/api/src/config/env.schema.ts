@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { WIDGET_BOT_PER_DAY_DEFAULT } from '@docubot/shared';
+
 import { isValidCorsOrigin } from '../common/http/cors-origins';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -90,6 +92,14 @@ export const EnvSchema = z
     // Requests per minute per IP on signup/login/refresh. 5 in production (Standards §10);
     // raised only by the E2E harness, whose browsers all share one IP.
     AUTH_RATE_LIMIT: z.coerce.number().int().min(1).max(10_000).default(5),
+    // Widget messages per bot per day (all visitors together): caps the AI spend of one public
+    // key, whose per-visitor limits a scripted client could dodge by faking visitor ids.
+    WIDGET_BOT_DAILY_LIMIT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .default(WIDGET_BOT_PER_DAY_DEFAULT),
     // Path prefix under which browsers reach the API. The web app proxies /api/* to it, so the
     // refresh cookie must be scoped to /api/auth to be sent back (see auth-cookies.ts).
     AUTH_COOKIE_PATH_PREFIX: z

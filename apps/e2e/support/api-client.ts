@@ -37,4 +37,14 @@ export class ApiClient {
   listDocuments(): Promise<APIResponse> {
     return this.request.get('/documents');
   }
+
+  /** `GET /bot`: the workspace bot, including its public widget key. */
+  getBot(): Promise<APIResponse> {
+    return this.request.get('/bot');
+  }
+
+  /** `PATCH /bot`: change bot settings (name, suggested questions, allowed domains, …). */
+  updateBot(changes: Record<string, unknown>): Promise<APIResponse> {
+    return this.request.patch('/bot', { data: changes });
+  }
 }

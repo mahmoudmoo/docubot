@@ -37,7 +37,9 @@ What happens:
 
 1. Turborepo builds the API and web app (production builds).
 2. Playwright's `webServer` starts the API on `:4000` (`NODE_ENV=test`, `AI_PROVIDER=fake`, E2E
-   database) and the web app on `:3000` (`next start`).
+   database), the web app on `:3000` (`next start`, which also serves the built `widget.js`) and a
+   stand-in customer website on `:5173` (`apps/e2e/support/host-site.mjs`) that embeds the widget. The
+   widget spec opens it as `localhost:5173` (an allowed domain) and as `127.0.0.1:5173` (not allowed).
 3. `globalSetup` (`apps/e2e/global-setup.ts`) runs `prisma migrate reset --force` + seed on the
    **`docubot_e2e`** database — a separate database, so your dev data in `docubot` is never touched.
    Every run starts from the same Smile Care demo.
@@ -47,7 +49,8 @@ What happens:
 Locally, already-running servers on `:3000`/`:4000` are reused (`reuseExistingServer`). Stop `pnpm dev`
 first, or the specs will hit your dev API and its database instead of the freshly seeded one.
 
-Overrides (all optional): `E2E_WEB_URL`, `E2E_API_URL`, `E2E_DATABASE_URL`, `E2E_OWNER_PASSWORD`.
+Overrides (all optional): `E2E_WEB_URL`, `E2E_API_URL`, `E2E_DATABASE_URL`, `E2E_OWNER_PASSWORD`,
+`E2E_HOST_SITE_URL`.
 
 Useful variants:
 
