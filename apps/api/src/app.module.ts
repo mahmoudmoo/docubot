@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 import { AiModule } from './ai/ai.module';
 import { AuthModule } from './auth/auth.module';
+import { BotsModule } from './bots/bots.module';
 import { ChatModule } from './chat/chat.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { buildPinoParams } from './common/logging/pino.config';
@@ -31,6 +32,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     HealthModule,
     AuthModule,
     WorkspacesModule,
+    BotsModule,
     DocumentsModule,
     ChatModule,
     ConversationsModule,

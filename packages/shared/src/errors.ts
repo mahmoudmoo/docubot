@@ -22,6 +22,8 @@ export const ErrorCode = {
   TOO_MANY_FILES: 'TOO_MANY_FILES',
   /** The workspace already holds `MAX_DOCUMENTS_PER_WORKSPACE` documents. */
   DOCUMENT_LIMIT_REACHED: 'DOCUMENT_LIMIT_REACHED',
+  /** Bot colour whose contrast against white text is below 4.5:1 (unreadable header). */
+  LOW_CONTRAST: 'LOW_CONTRAST',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 

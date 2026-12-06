@@ -13,6 +13,7 @@ import { useRouter } from '@/i18n/navigation';
 import { fetchMe, logout } from '@/lib/api/auth';
 import { useApiClient } from '@/lib/api/use-api-client';
 import { fetchWorkspace, updateOnboarding } from '@/lib/api/workspace';
+import { cn } from '@/lib/utils';
 import type { Workspace } from '@docubot/shared';
 
 import { StepPills } from './step-pills';
@@ -145,7 +146,7 @@ export function OnboardingWizard() {
 
   return (
     <main className="bg-muted/60 flex min-h-dvh flex-col items-center px-4 py-4">
-      <div className="w-full max-w-2xl">
+      <div className={cn('w-full', id === 'bot' ? 'max-w-4xl' : 'max-w-2xl')}>
         {header}
         <div className="mt-6 flex flex-col gap-4">
           <StepPills
