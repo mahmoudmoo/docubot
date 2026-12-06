@@ -7,7 +7,7 @@ import { ToastProvider } from '@/components/ui/toast';
 import ar from '../../messages/ar.json';
 import en from '../../messages/en.json';
 
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 /**
  * Renders under next-intl with the real message files (English unless told otherwise) and a
@@ -19,14 +19,15 @@ export function renderWithIntl(
   options: { toasts?: boolean } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return {
-    queryClient,
-    ...render(
+  function Providers({ children }: { children: ReactNode }) {
+    return (
       <QueryClientProvider client={queryClient}>
         <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en}>
-          {options.toasts === true ? <ToastProvider>{ui}</ToastProvider> : ui}
+          {options.toasts === true ? <ToastProvider>{children}</ToastProvider> : children}
         </NextIntlClientProvider>
-      </QueryClientProvider>,
-    ),
-  };
+      </QueryClientProvider>
+    );
+  }
+  // A wrapper (not inline providers), so `rerender` keeps the providers.
+  return { queryClient, ...render(ui, { wrapper: Providers }) };
 }

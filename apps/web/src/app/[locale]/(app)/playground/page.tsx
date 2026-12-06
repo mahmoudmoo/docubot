@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/shell/placeholder-page';
+import { PlaygroundView } from '@/components/playground/playground-view';
 
 export default function Page() {
-  return <PlaceholderPage namespace="playground" />;
+  return <PlaygroundView />;
 }

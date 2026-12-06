@@ -158,7 +158,37 @@ export function createApiClient(options: ApiClientOptions = {}) {
     return response.body as T;
   }
 
-  return { request, upload };
+  /**
+   * Starts a streaming request (Server-Sent Events) and returns the open response, whose body
+   * the caller reads incrementally. Refreshes and retries on 401 like `request`; the request
+   * body must therefore be replayable (a string, not a stream).
+   *
+   * @throws ApiRequestError for a non-2xx answer (errors before the stream starts are JSON).
+   */
+  async function stream(path: string, init: RequestInit = {}): Promise<Response> {
+    const sendStream = () => {
+      const headers = new Headers(init.headers);
+      headers.set('Accept', 'text/event-stream');
+      if (init.body !== undefined) {
+        headers.set('Content-Type', 'application/json');
+      }
+      return fetch(url(path), { ...init, headers, credentials: 'include' });
+    };
+    let response = await sendStream();
+    if (response.status === 401) {
+      if (await refreshOnce()) {
+        response = await sendStream();
+      } else {
+        options.onSessionExpired?.();
+      }
+    }
+    if (!response.ok) {
+      throw await toError(response);
+    }
+    return response;
+  }
+
+  return { request, upload, stream };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
