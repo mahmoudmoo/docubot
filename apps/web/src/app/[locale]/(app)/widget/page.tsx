@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/shell/placeholder-page';
+import { WidgetSettingsView } from '@/components/bot/widget-settings-view';
 
 export default function Page() {
-  return <PlaceholderPage namespace="widget" />;
+  return <WidgetSettingsView />;
 }

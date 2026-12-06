@@ -245,7 +245,71 @@
     "title": "Conversations"
   },
   "widget": {
-    "title": "Widget & install"
+    "title": "Widget & install",
+    "subtitle": "Customize how your bot looks and greets visitors.",
+    "previewTitle": "Live preview",
+    "loading": "Loading bot settings",
+    "loadError": "We could not load your bot settings.",
+    "retry": "Try again",
+    "save": "Save changes",
+    "saved": "Bot settings saved.",
+    "saveFailed": "We could not save your changes. Please try again.",
+    "unsaved": {
+      "title": "Discard unsaved changes?",
+      "description": "You have changes that are not saved yet. If you leave now they will be lost.",
+      "leave": "Leave without saving",
+      "stay": "Keep editing"
+    },
+    "form": {
+      "nameLabel": "Bot name",
+      "welcomeLabel": "Welcome message",
+      "welcomeHint": "Line breaks are kept. Up to 500 characters.",
+      "colorLabel": "Colour",
+      "colorCustom": "Custom colour",
+      "colorCustomHint": "Use a hex value like #1E3A8A. Text on it must stay readable.",
+      "colors": {
+        "#4F46E5": "Indigo",
+        "#0F766E": "Teal",
+        "#C2410C": "Orange",
+        "#0369A1": "Blue",
+        "#BE185D": "Pink"
+      },
+      "questionsLabel": "Suggested questions",
+      "questionsHint": "Up to {max} quick questions shown under the welcome message.",
+      "questionLabel": "Suggested question {n}",
+      "removeQuestion": "Remove suggested question {n}",
+      "addQuestion": "Add a question",
+      "domainsLabel": "Allowed domains",
+      "domainsHint": "The widget only loads on these sites. Use *.example.com for subdomains.",
+      "domainInputLabel": "Add a domain",
+      "domainPlaceholder": "smilecare.example",
+      "addDomain": "Add domain",
+      "removeDomain": "Remove {domain}",
+      "domainsListLabel": "Allowed domains list",
+      "advanced": "Advanced",
+      "thresholdLabel": "Answer strictness",
+      "thresholdHelp": "The minimum match between a question and your documents before the bot answers. Higher means stricter: fewer answers, fewer wrong ones. Lower means it answers more often but may stray. Default {default}."
+    },
+    "preview": {
+      "placeholder": "Type your question…",
+      "powered": "Powered by DocuBot",
+      "suggestedLabel": "Suggested questions"
+    },
+    "validation": {
+      "invalid": "Check this field.",
+      "botNameTooShort": "Enter at least 2 characters.",
+      "botNameTooLong": "Use at most 40 characters.",
+      "welcomeRequired": "Write a welcome message.",
+      "welcomeTooLong": "Use at most 500 characters.",
+      "colorInvalid": "Enter a colour like #1E3A8A.",
+      "colorLowContrast": "White text on this colour is hard to read (contrast {ratio}:1, needs 4.5:1). Pick a darker colour.",
+      "questionTooShort": "Use at least 3 characters.",
+      "questionTooLong": "Use at most 80 characters.",
+      "tooManyQuestions": "You can add up to 4 questions.",
+      "domainInvalid": "Enter a valid domain, for example smilecare.example.",
+      "tooManyDomains": "You can add up to 10 domains.",
+      "thresholdRange": "Choose a value between 0.5 and 0.9."
+    }
   },
   "settings": {
     "title": "Settings"

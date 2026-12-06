@@ -4,6 +4,7 @@ import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiError, apiUrl, authHandlers } from '@/test/msw/auth-handlers';
+import { fakeBotApi } from '@/test/msw/bot-handlers';
 import { fakeDocumentsApi } from '@/test/msw/documents-handlers';
 import { server } from '@/test/msw/server';
 import { fakeWorkspaceApi, freshWorkspace } from '@/test/msw/workspace-handlers';
@@ -53,7 +54,7 @@ const COPY = {
 describe('OnboardingWizard', () => {
   beforeEach(() => {
     replace.mockClear();
-    server.use(...fakeDocumentsApi().handlers);
+    server.use(...fakeDocumentsApi().handlers, ...fakeBotApi().handlers);
   });
 
   it('renders the step stored on the server, with the pills filled up to it', async () => {
@@ -69,7 +70,7 @@ describe('OnboardingWizard', () => {
     );
     expect(pills.map((pill) => pill.dataset.reached)).toEqual(['true', 'true', 'true', 'false']);
     expect(pills[2]).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText(/coming soon/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Bot name/)).toHaveValue('Smile Assistant');
   });
 
   it('prefills step 1 from the saved workspace and disables Back', async () => {
@@ -150,7 +151,11 @@ describe('OnboardingWizard', () => {
     renderWithIntl(<OnboardingWizard />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    await screen.findByLabelText(/Bot name/);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(COPY.en.install);
     await user.click(screen.getByRole('button', { name: 'Finish' }));
 

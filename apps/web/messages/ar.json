@@ -245,7 +245,71 @@
     "title": "المحادثات"
   },
   "widget": {
-    "title": "الأداة والتركيب"
+    "title": "الأداة والتركيب",
+    "subtitle": "خصّص شكل البوت ورسالة الترحيب اللي بتظهر للزوار.",
+    "previewTitle": "معاينة مباشرة",
+    "loading": "جارٍ تحميل إعدادات البوت",
+    "loadError": "مقدرناش نحمّل إعدادات البوت.",
+    "retry": "حاول تاني",
+    "save": "حفظ التغييرات",
+    "saved": "تم حفظ إعدادات البوت.",
+    "saveFailed": "مقدرناش نحفظ التغييرات. حاول تاني.",
+    "unsaved": {
+      "title": "تتجاهل التغييرات غير المحفوظة؟",
+      "description": "عندك تغييرات لسه ما اتحفظتش. لو خرجت دلوقتي هتضيع.",
+      "leave": "اخرج من غير حفظ",
+      "stay": "كمّل التعديل"
+    },
+    "form": {
+      "nameLabel": "اسم البوت",
+      "welcomeLabel": "رسالة الترحيب",
+      "welcomeHint": "بنحافظ على الأسطر الجديدة. لحد 500 حرف.",
+      "colorLabel": "اللون",
+      "colorCustom": "لون مخصص",
+      "colorCustomHint": "اكتب قيمة hex زي #1E3A8A. لازم يفضل النص عليه واضح.",
+      "colors": {
+        "#4F46E5": "نيلي",
+        "#0F766E": "أخضر مزرق",
+        "#C2410C": "برتقالي",
+        "#0369A1": "أزرق",
+        "#BE185D": "وردي"
+      },
+      "questionsLabel": "أسئلة مقترحة",
+      "questionsHint": "لحد {max} أسئلة سريعة بتظهر تحت رسالة الترحيب.",
+      "questionLabel": "السؤال المقترح {n}",
+      "removeQuestion": "احذف السؤال المقترح {n}",
+      "addQuestion": "أضف سؤال",
+      "domainsLabel": "النطاقات المسموح بيها",
+      "domainsHint": "الأداة بتشتغل على المواقع دي بس. استخدم ‎*.example.com‎ للنطاقات الفرعية.",
+      "domainInputLabel": "أضف نطاق",
+      "domainPlaceholder": "smilecare.example",
+      "addDomain": "أضف النطاق",
+      "removeDomain": "احذف {domain}",
+      "domainsListLabel": "قائمة النطاقات المسموح بيها",
+      "advanced": "متقدم",
+      "thresholdLabel": "صرامة الإجابة",
+      "thresholdHelp": "أقل تطابق بين السؤال ومستنداتك عشان البوت يجاوب. كل ما زاد كان أصرم: إجابات أقل وأخطاء أقل. وكل ما قلّ بيجاوب أكتر لكن ممكن يخرج عن الموضوع. الافتراضي {default}."
+    },
+    "preview": {
+      "placeholder": "اكتب سؤالك…",
+      "powered": "مدعوم من DocuBot",
+      "suggestedLabel": "أسئلة مقترحة"
+    },
+    "validation": {
+      "invalid": "راجع الحقل ده.",
+      "botNameTooShort": "اكتب حرفين على الأقل.",
+      "botNameTooLong": "استخدم 40 حرف على الأكثر.",
+      "welcomeRequired": "اكتب رسالة ترحيب.",
+      "welcomeTooLong": "استخدم 500 حرف على الأكثر.",
+      "colorInvalid": "اكتب لون زي #1E3A8A.",
+      "colorLowContrast": "النص الأبيض على اللون ده صعب القراءة (التباين {ratio}:1 والمطلوب 4.5:1). اختار لون أغمق.",
+      "questionTooShort": "استخدم 3 حروف على الأقل.",
+      "questionTooLong": "استخدم 80 حرف على الأكثر.",
+      "tooManyQuestions": "تقدر تضيف لحد 4 أسئلة.",
+      "domainInvalid": "اكتب نطاق صحيح، مثلًا smilecare.example.",
+      "tooManyDomains": "تقدر تضيف لحد 10 نطاقات.",
+      "thresholdRange": "اختار قيمة بين 0.5 و0.9."
+    }
   },
   "settings": {
     "title": "الإعدادات"
