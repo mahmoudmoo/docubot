@@ -89,9 +89,9 @@ export class DocumentsService {
         name: sanitizeFileName(file.originalname),
         type,
         status: result.ok ? 'PROCESSING' : 'FAILED',
-        content: result.ok ? result.text : '',
+        content: result.text ?? '',
         sizeBytes: file.size,
-        error: result.ok ? null : result.error,
+        error: result.error ?? null,
       });
     }
 

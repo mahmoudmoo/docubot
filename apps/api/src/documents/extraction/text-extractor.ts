@@ -9,10 +9,16 @@ import { extractPdfText } from './pdf-text';
 export type ExtractionStrategy = (buffer: Buffer) => Promise<string>;
 export type ExtractionStrategies = Record<UploadableDocumentType, ExtractionStrategy>;
 
+/**
+ * Both variants declare both fields, so callers read them without narrowing on `ok`. Vercel
+ * type-checks the API with non-strict compiler options, where a boolean discriminant does not
+ * narrow and `result.error` would not compile.
+ */
 export type ExtractionResult =
-  | { ok: true; text: string }
+  | { ok: true; text: string; error?: undefined }
   | {
       ok: false;
+      text?: undefined;
       error: Exclude<DocumentErrorCode, typeof DocumentErrorCode.ENQUEUE_FAILED>;
     };
 
