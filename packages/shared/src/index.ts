@@ -126,3 +126,4 @@ export {
   type ListConversationsQuery,
   type MessageFeedbackRequest,
 } from './conversations';
+export { ARABIC_LETTER_SHARE, detectLanguage, type AnswerLanguage } from './language';
