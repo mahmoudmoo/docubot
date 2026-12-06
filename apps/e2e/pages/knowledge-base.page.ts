@@ -22,6 +22,9 @@ const COPY = {
     dropzone: 'Drop files here or click to upload',
     processing: 'Processing',
     ready: 'Ready',
+    processingOrReady: /Processing|Ready/,
+    failed: 'Failed',
+    embeddingFailed: 'The AI service could not process this file. Try again later.',
     unsupported: (name: string) =>
       `${isolate(name)}: only PDF, DOCX, TXT and MD files are supported.`,
   },
@@ -33,6 +36,9 @@ const COPY = {
     dropzone: 'أفلت الملفات هنا أو انقر للرفع',
     processing: 'قيد المعالجة',
     ready: 'جاهز',
+    processingOrReady: /قيد المعالجة|جاهز/,
+    failed: 'فشل',
+    embeddingFailed: 'تعذّر على خدمة الذكاء الاصطناعي معالجة هذا الملف. حاول مرة أخرى لاحقًا.',
     unsupported: (name: string) => `${isolate(name)}: الملفات المدعومة هي PDF وDOCX وTXT وMD فقط.`,
   },
 } as const;
@@ -65,6 +71,11 @@ export class KnowledgeBasePage {
 
   row(name: string): Locator {
     return this.table.getByRole('row').filter({ hasText: name });
+  }
+
+  /** The "Chunks" cell of a document row (a number once the document is Ready). */
+  chunkCell(name: string): Locator {
+    return this.row(name).getByRole('cell').nth(3);
   }
 
   /** Picks fixture files (by name) through the hidden input, as the OS file dialog would. */
