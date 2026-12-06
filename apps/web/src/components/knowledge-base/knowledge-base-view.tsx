@@ -24,7 +24,9 @@ export function KnowledgeBaseView() {
   const actions = useDocumentActions();
   const [adding, setAdding] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
+  const [confirmReindexAll, setConfirmReindexAll] = useState(false);
   const isEmpty = documents.data?.length === 0;
+  const ready = documents.data?.filter(({ status }) => status === 'READY') ?? [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -34,6 +36,17 @@ export function KnowledgeBaseView() {
           <p className="text-muted-foreground mt-1 text-sm">{t('subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {ready.length > 0 ? (
+            <Button
+              variant="ghost"
+              loading={actions.reindexAll.isPending}
+              onClick={() => {
+                setConfirmReindexAll(true);
+              }}
+            >
+              {t('reindexAll')}
+            </Button>
+          ) : null}
           <Button
             variant="secondary"
             aria-expanded={adding}
@@ -98,6 +111,18 @@ export function KnowledgeBaseView() {
         onConfirm={() => {
           if (pendingDelete) actions.remove.mutate(pendingDelete);
           setPendingDelete(null);
+        }}
+      />
+      <ConfirmDialog
+        open={confirmReindexAll}
+        onOpenChange={setConfirmReindexAll}
+        title={t('actions.reindexAllTitle')}
+        description={t('actions.reindexAllDescription', { count: ready.length })}
+        confirmLabel={t('reindexAll')}
+        cancelLabel={t('actions.cancel')}
+        onConfirm={() => {
+          actions.reindexAll.mutate(ready);
+          setConfirmReindexAll(false);
         }}
       />
     </div>

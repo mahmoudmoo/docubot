@@ -232,3 +232,46 @@ test.describe('onboarding step 2', () => {
     await expect(wizard.pills.nth(2)).toHaveAttribute('aria-current', 'step');
   });
 });
+
+test.describe('knowledge base: topic-focused chunks and re-index all (DOC-27)', () => {
+  /** The shape of the owner's production file: four EN sections, then the same in Arabic. */
+  const CLINIC = {
+    title: 'smile-care-test',
+    text: [
+      'Opening hours\nSaturday to Thursday from 10 AM to 10 PM. Friday from 2 PM to 10 PM.',
+      'Location\n15 Abbas El Akkad Street, Nasr City, Cairo, second floor.',
+      'Prices\nCheck-up: 300 EGP. Scaling and polishing: 500 EGP. Teeth whitening: 2,000 EGP.',
+      'Booking\nBook by phone or WhatsApp on 0100 000 0000, or through the chat on our website.',
+      'مواعيد العمل\nمن السبت للخميس من 10 الصبح لـ 10 بالليل، والجمعة من 2 الضهر لـ 10 بالليل.',
+      'العنوان\n15 شارع عباس العقاد، مدينة نصر، القاهرة، الدور التاني.',
+      'الأسعار\nالكشف بـ 300 جنيه، والتنظيف بـ 500 جنيه، وتبييض الأسنان بـ 2000 جنيه.',
+      'الحجز\nاحجز بالتليفون أو واتساب على 0100 000 0000 أو من الشات على موقعنا.',
+    ].join('\n\n'),
+  };
+  /** One chunk per section and language (Latin or Arabic-Indic digits). */
+  const EIGHT = /^(8|٨)$/;
+
+  test('a short bilingual file becomes one chunk per section, and Re-index all reprocesses it', async ({
+    page,
+    api,
+  }, testInfo) => {
+    const kb = new KnowledgeBasePage(page, localeOf(testInfo));
+    await newOwner(page, api, testInfo);
+    const created = await api.createTextDocument(CLINIC);
+    expect(created.ok(), `adding the source failed with HTTP ${created.status()}`).toBe(true);
+    await kb.goto();
+
+    await expect(kb.row(CLINIC.title)).toContainText(kb.copy.ready, { timeout: 20_000 });
+    await expect(kb.chunkCell(CLINIC.title)).toHaveText(EIGHT);
+
+    await kb.reindexAllButton.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expectNoA11yViolations(page);
+    await dialog.getByRole('button', { name: kb.copy.reindexAll }).click();
+
+    await expect(page.getByText(kb.copy.reindexAllStarted)).toBeVisible();
+    await expect(kb.row(CLINIC.title)).toContainText(kb.copy.ready, { timeout: 20_000 });
+    await expect(kb.chunkCell(CLINIC.title)).toHaveText(EIGHT);
+  });
+});

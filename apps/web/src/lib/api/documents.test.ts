@@ -6,9 +6,22 @@ import { documentsHandlers, fakeDocumentsApi, makeDocument } from '@/test/msw/do
 import { server } from '@/test/msw/server';
 
 import { createApiClient } from './client';
-import { fetchDocuments, uploadDocument } from './documents';
+import { fetchDocuments, reindexAllDocuments, uploadDocument } from './documents';
 
 describe('documents API', () => {
+  it('re-indexes every ready document and validates the answer', async () => {
+    const fake = fakeDocumentsApi([
+      makeDocument({ id: 'a' }),
+      makeDocument({ id: 'b', status: 'FAILED' }),
+    ]);
+    server.use(...fake.handlers);
+
+    const queued = await reindexAllDocuments(createApiClient({ origin: WEB_ORIGIN }));
+
+    expect(queued).toEqual([expect.objectContaining({ id: 'a', status: 'PROCESSING' })]);
+    expect(fake.reindexAllCalls).toBe(1);
+  });
+
   it('lists documents and validates the body', async () => {
     const fake = fakeDocumentsApi([makeDocument()]);
     server.use(...fake.handlers);
