@@ -1,5 +1,5 @@
-import { EMBEDDING_DIMENSIONS } from './embedding-provider';
-import { FakeAiProvider } from './fake-ai.provider';
+import { EMBEDDING_DIMENSIONS, EmbeddingError } from './embedding-provider';
+import { FAKE_EMBEDDING_FAILURE_MARKER, FakeAiProvider } from './fake-ai.provider';
 
 const cosine = (a: number[], b: number[]): number =>
   a.reduce((sum, value, i) => sum + value * (b.at(i) ?? 0), 0);
@@ -49,6 +49,22 @@ describe('FakeAiProvider', () => {
 
   it('returns an empty list for no input', async () => {
     await expect(provider.embed([])).resolves.toEqual([]);
+  });
+
+  it('fails with a non-retryable EmbeddingError when a text carries the failure marker', async () => {
+    const failure = provider.embed(['ok', `text ${FAKE_EMBEDDING_FAILURE_MARKER}`]);
+
+    await expect(failure).rejects.toBeInstanceOf(EmbeddingError);
+    await expect(failure).rejects.toMatchObject({ retryable: false });
+  });
+
+  it('rejects with the abort reason when the signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort(new Error('timed out'));
+
+    await expect(provider.embed(['ok'], { signal: controller.signal })).rejects.toThrow(
+      'timed out',
+    );
   });
 });
 

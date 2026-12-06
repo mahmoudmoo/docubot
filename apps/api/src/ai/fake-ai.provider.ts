@@ -1,7 +1,19 @@
-import { EMBEDDING_DIMENSIONS, type EmbeddingProvider } from './embedding-provider';
+import {
+  EMBEDDING_DIMENSIONS,
+  EmbeddingError,
+  type EmbeddingProvider,
+  type EmbedOptions,
+} from './embedding-provider';
 import { type AnswerLanguage, detectLanguage } from './language';
 
 import type { AnswerRequest, LlmProvider } from './llm-provider';
+
+/**
+ * Test hook: a text containing this marker makes the fake provider fail like a provider that
+ * rejects the request (not retryable), so tests and E2E can force the FAILED path. The fake
+ * provider never runs in production (the API refuses to boot with it there).
+ */
+export const FAKE_EMBEDDING_FAILURE_MARKER = '[fake-ai:fail-embedding]';
 
 const TOKEN_PATTERN = /[\p{L}\p{N}]+/gu;
 
@@ -40,9 +52,16 @@ function fnv1a(text: string): number {
  * question's language, and are streamed word by word like a real model, without any delay.
  */
 export class FakeAiProvider implements EmbeddingProvider, LlmProvider {
+  readonly name = 'fake';
   readonly dimensions = EMBEDDING_DIMENSIONS;
 
-  embed(texts: readonly string[]): Promise<number[][]> {
+  embed(texts: readonly string[], options: EmbedOptions = {}): Promise<number[][]> {
+    if (options.signal?.aborted === true) {
+      return Promise.reject(options.signal.reason as Error);
+    }
+    if (texts.some((text) => text.includes(FAKE_EMBEDDING_FAILURE_MARKER))) {
+      return Promise.reject(new EmbeddingError('Fake provider: forced failure', false));
+    }
     return Promise.resolve(texts.map((text) => this.embedOne(text)));
   }
 

@@ -1,7 +1,8 @@
-import { EMBEDDING_DIMENSIONS, type EmbeddingProvider } from './embedding-provider';
 import { FakeAiProvider } from './fake-ai.provider';
+import { GeminiEmbeddingProvider } from './gemini-embedding.provider';
 
-import type { AiProviderName } from '../config/env.schema';
+import type { Env } from '../config/env.schema';
+import type { EmbeddingProvider } from './embedding-provider';
 import type { LlmProvider } from './llm-provider';
 
 /** Injection token for the {@link EmbeddingProvider} selected by `AI_PROVIDER`. */
@@ -9,30 +10,45 @@ export const EMBEDDING_PROVIDER = Symbol('EMBEDDING_PROVIDER');
 /** Injection token for the {@link LlmProvider} selected by `AI_PROVIDER`. */
 export const LLM_PROVIDER = Symbol('LLM_PROVIDER');
 
-export type AiProvider = EmbeddingProvider & LlmProvider;
+export interface AiProviders {
+  embedding: EmbeddingProvider;
+  llm: LlmProvider;
+}
 
-const GEMINI_PENDING = 'AI_PROVIDER=gemini is not available yet (DOC-11); use AI_PROVIDER=fake';
+export type AiProviderEnv = Pick<Env, 'AI_PROVIDER' | 'GEMINI_API_KEY' | 'GEMINI_EMBEDDING_MODEL'>;
+
+const GEMINI_LLM_PENDING = 'Gemini answers are not available yet (DOC-13)';
 
 /**
- * Placeholder for the Gemini provider until DOC-11 adds it. It fails on use rather than at
- * boot so a production deploy (which must set `AI_PROVIDER=gemini`) still starts and serves
- * every non-AI endpoint.
+ * Placeholder for Gemini answer generation until DOC-13 adds it. It fails on use rather than at
+ * boot so production (which must run `AI_PROVIDER=gemini`) serves every other endpoint.
  */
-class PendingGeminiProvider implements AiProvider {
-  readonly dimensions = EMBEDDING_DIMENSIONS;
-
-  embed(): Promise<number[][]> {
-    return Promise.reject(new Error(GEMINI_PENDING));
-  }
-
+class PendingGeminiLlm implements LlmProvider {
   // eslint-disable-next-line require-yield -- fails before producing any piece by design.
   async *streamAnswer(): AsyncGenerator<string> {
-    await Promise.reject(new Error(GEMINI_PENDING));
+    // TODO(DOC-13): stream grounded answers from Gemini.
+    await Promise.reject(new Error(GEMINI_LLM_PENDING));
   }
 }
 
-/** Builds the AI provider named by the validated `AI_PROVIDER` env variable. */
-export function createAiProvider(name: AiProviderName): AiProvider {
-  // TODO(DOC-11): return the real Gemini provider.
-  return name === 'fake' ? new FakeAiProvider() : new PendingGeminiProvider();
+/**
+ * Builds the AI providers named by the validated `AI_PROVIDER` env variable.
+ *
+ * @throws Error for `gemini` without `GEMINI_API_KEY` (the env schema already rejects that at boot).
+ */
+export function createAiProviders(env: AiProviderEnv): AiProviders {
+  if (env.AI_PROVIDER === 'fake') {
+    const fake = new FakeAiProvider();
+    return { embedding: fake, llm: fake };
+  }
+  if (env.GEMINI_API_KEY === undefined) {
+    throw new Error('GEMINI_API_KEY is required when AI_PROVIDER=gemini');
+  }
+  return {
+    embedding: new GeminiEmbeddingProvider({
+      apiKey: env.GEMINI_API_KEY,
+      model: env.GEMINI_EMBEDDING_MODEL,
+    }),
+    llm: new PendingGeminiLlm(),
+  };
 }

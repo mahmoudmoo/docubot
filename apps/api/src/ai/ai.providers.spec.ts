@@ -1,28 +1,47 @@
-import { createAiProvider } from './ai.providers';
-import { EMBEDDING_DIMENSIONS } from './embedding-provider';
+import { createAiProviders } from './ai.providers';
 import { FakeAiProvider } from './fake-ai.provider';
+import { GeminiEmbeddingProvider } from './gemini-embedding.provider';
 
-describe('createAiProvider', () => {
-  it('returns the deterministic fake provider for AI_PROVIDER=fake', () => {
-    expect(createAiProvider('fake')).toBeInstanceOf(FakeAiProvider);
+const MODEL = 'gemini-embedding-001';
+
+describe('createAiProviders', () => {
+  it('returns one deterministic fake provider for both roles with AI_PROVIDER=fake', () => {
+    const { embedding, llm } = createAiProviders({
+      AI_PROVIDER: 'fake',
+      GEMINI_API_KEY: undefined,
+      GEMINI_EMBEDDING_MODEL: MODEL,
+    });
+
+    expect(embedding).toBeInstanceOf(FakeAiProvider);
+    expect(llm).toBe(embedding);
   });
 
-  describe('gemini (pending DOC-11)', () => {
-    const provider = createAiProvider('gemini');
-
-    it('is not the fake provider and keeps the stored vector size', () => {
-      expect(provider).not.toBeInstanceOf(FakeAiProvider);
-      expect(provider.dimensions).toBe(EMBEDDING_DIMENSIONS);
+  describe('gemini', () => {
+    const { embedding, llm } = createAiProviders({
+      AI_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'test-key-not-real',
+      GEMINI_EMBEDDING_MODEL: MODEL,
     });
 
-    it('fails on embed instead of returning fake data', async () => {
-      await expect(provider.embed(['hello'])).rejects.toThrow(/DOC-11/);
+    it('embeds with the Gemini provider', () => {
+      expect(embedding).toBeInstanceOf(GeminiEmbeddingProvider);
+      expect(embedding.name).toBe('gemini');
     });
 
-    it('fails on answer instead of returning fake data', async () => {
-      const stream = provider.streamAnswer({ question: 'hi', context: [] });
+    it('fails on answer instead of returning fake data (DOC-13)', async () => {
+      const stream = llm.streamAnswer({ question: 'hi', context: [] });
 
-      await expect(stream[Symbol.asyncIterator]().next()).rejects.toThrow(/DOC-11/);
+      await expect(stream[Symbol.asyncIterator]().next()).rejects.toThrow(/DOC-13/);
     });
+  });
+
+  it('refuses gemini without an API key', () => {
+    expect(() =>
+      createAiProviders({
+        AI_PROVIDER: 'gemini',
+        GEMINI_API_KEY: undefined,
+        GEMINI_EMBEDDING_MODEL: MODEL,
+      }),
+    ).toThrow(/GEMINI_API_KEY/);
   });
 });
