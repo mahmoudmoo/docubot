@@ -440,4 +440,13 @@ token, so another tenant's id is a 404.
 - **`hasNegativeFeedback`** is recomputed from the messages (any `DOWN`) in the same transaction as the rating,
   under a per-conversation advisory lock, so `DOWN` back to `NONE` clears it unless another answer is still down.
 - Lead emails are returned only to the owning workspace; `leadEmail` is in the log redaction list.
-- The widget's public feedback endpoint (DOC-17) will call `ConversationsService.setFeedback`.
+- The widget's public feedback endpoint (DOC-17) calls `ConversationsService.setFeedback` after checking the
+  message belongs to the visitor's own conversation.
+
+## Public widget API
+
+The embeddable widget (`apps/widget`) runs on customer sites and calls `apps/api/src/public` cross-origin, without
+cookies. Routes, CORS, rate limits and the threat model are in [widget.md](widget.md); in short: `BotOriginGuard`
+resolves the bot from its public key and checks `Origin` against the bot's `allowedDomains`, the dashboard's CORS
+policy and CSRF `OriginGuard` skip these routes (`@WidgetRoute()`), answers reuse `ChatEngine` (source `WIDGET`,
+no `debug` event) and counters live in `RateLimitBucket` (Postgres).
