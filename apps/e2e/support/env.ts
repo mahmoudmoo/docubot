@@ -19,3 +19,10 @@ export const E2E_DATABASE_URL =
 export const E2E_OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD ?? 'e2e-owner-password-local';
 
 export const isCI = Boolean(process.env.CI);
+
+/**
+ * The stand-in customer website of the widget spec (support/host-site.mjs). Its `localhost`
+ * origin is in the test bot's allowed domains; the same server reached as `127.0.0.1` is not.
+ */
+export const HOST_SITE_URL = process.env.E2E_HOST_SITE_URL ?? 'http://localhost:5173';
+export const BLOCKED_HOST_SITE_URL = HOST_SITE_URL.replace('//localhost', '//127.0.0.1');
