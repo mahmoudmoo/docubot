@@ -315,6 +315,16 @@ idle proxies from closing the stream. The response carries `Cache-Control: no-ca
 | `done`    | `{ messageId, fallback, askEmail }`                                                                                                                   |
 | `error`   | `{ code }` — `RATE_LIMITED`, `AI_UNAVAILABLE`, `INVALID_INPUT`                                                                                        |
 
+### Playground client (web)
+
+The dashboard reads the stream with `fetch` + `ReadableStream` (`apps/web/src/lib/sse.ts`), not `EventSource`,
+because the chat is a `POST` with a JSON body and cookies. Bytes are decoded in streaming mode (an Arabic letter
+split across network chunks stays intact), every payload is validated with the shared Zod schemas, and each event
+is rendered as soon as it is parsed. A stream that ends without `done`/`error` is shown as a network error with
+Retry. The open conversation id is kept in `sessionStorage`, so a reload restores it via `GET /conversations/:id`;
+"Clear chat" aborts the stream (which stops the model call) and the next question starts a new conversation. Each
+bubble gets `dir` from its own language (`detectLanguage` in `packages/shared`, the rule the API uses).
+
 ### Prompt template
 
 System instruction (`systemPrompt(language)` in `chat/prompt-builder.ts`):

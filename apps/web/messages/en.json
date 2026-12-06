@@ -192,7 +192,48 @@
     }
   },
   "playground": {
-    "title": "Playground"
+    "title": "Playground",
+    "hint": "Test answers before your customers see them. Try:",
+    "example1": "الكشف بكام؟",
+    "example2": "Do you accept AXA?",
+    "example3": "بتعملوا زراعة شعر؟",
+    "hideDetails": "Hide retrieval details",
+    "showDetails": "Show retrieval details",
+    "clear": "Clear chat",
+    "chat": {
+      "label": "Chat with your bot",
+      "empty": "Ask a question to see how your bot answers.",
+      "restoring": "Loading the conversation…",
+      "inputLabel": "Your question",
+      "placeholder": "Type your question...",
+      "send": "Send",
+      "counter": "{count} / {max}",
+      "typing": "The bot is typing",
+      "you": "You",
+      "bot": "Bot",
+      "sourceLabel": {
+        "en": "Source:",
+        "ar": "المصدر:"
+      },
+      "helpful": "Helpful answer",
+      "notHelpful": "Not helpful",
+      "retry": "Retry",
+      "errors": {
+        "RATE_LIMITED": "Too many questions right now. Wait a moment and try again.",
+        "AI_UNAVAILABLE": "The bot couldn't answer right now. Please try again.",
+        "INVALID_INPUT": "That question is empty or too long.",
+        "NETWORK": "The connection was lost before the answer finished."
+      }
+    },
+    "retrieval": {
+      "title": "Retrieval details",
+      "description": "Chunks found for the last question. Below {threshold} similarity the bot says it doesn't know.",
+      "empty": "Ask a question to see which chunks the bot found and how similar they are.",
+      "noChunks": "No chunks found. Add documents to the knowledge base first.",
+      "belowNote": "Best match is below the {threshold} threshold, so the bot does not answer and offers a hand-off instead.",
+      "above": "above the threshold",
+      "below": "below the threshold"
+    }
   },
   "conversations": {
     "title": "Conversations"
