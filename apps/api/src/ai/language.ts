@@ -4,11 +4,15 @@ export type AnswerLanguage = 'ar' | 'en';
 const ARABIC_LETTER = /\p{Script=Arabic}/u;
 const ANY_LETTER = /\p{L}/u;
 
+/** Share of Arabic-script letters from which a text counts as Arabic. */
+export const ARABIC_LETTER_SHARE = 0.3;
+
 /**
- * Picks the answer language from the visitor's own text: Arabic when at least half of its
- * letters are Arabic script, otherwise English. Counting letters (not characters) keeps
- * digits, punctuation and emoji from tipping the balance, and a mixed question such as
- * "الكشف بكام in EGP?" still counts as Arabic.
+ * Language detector: picks the answer language from the visitor's own text — Arabic when at
+ * least 30 % of its letters are Arabic script, otherwise English. Counting letters (not
+ * characters) keeps digits, punctuation and emoji from tipping the balance. The low share is
+ * deliberate: Egyptian visitors mix Latin brand names into Arabic questions ("AXA تأمين"), and
+ * such a question still wants an Arabic answer.
  */
 export function detectLanguage(text: string): AnswerLanguage {
   let letters = 0;
@@ -18,5 +22,5 @@ export function detectLanguage(text: string): AnswerLanguage {
     letters++;
     if (ARABIC_LETTER.test(char)) arabic++;
   }
-  return letters > 0 && arabic * 2 >= letters ? 'ar' : 'en';
+  return letters > 0 && arabic >= letters * ARABIC_LETTER_SHARE ? 'ar' : 'en';
 }

@@ -69,6 +69,13 @@ export const EnvSchema = z
       .trim()
       .regex(/^[a-z0-9][a-z0-9.-]{0,63}$/, 'must be a model id like gemini-embedding-001')
       .default('gemini-embedding-001'),
+    // Gemini model that writes chat answers. Flash-Lite: lowest time-to-first-token, and its
+    // default "minimal" thinking leaves the 400-token output cap to the answer itself.
+    GEMINI_CHAT_MODEL: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9.-]{0,63}$/, 'must be a model id like gemini-3.5-flash-lite')
+      .default('gemini-3.5-flash-lite'),
     // Shared secret Vercel Cron sends as "Authorization: Bearer <CRON_SECRET>" to the ingestion
     // drain route. Unset: the route rejects every call (on-demand drains still run).
     CRON_SECRET: z.string().min(16, { error: 'must be at least 16 characters' }).optional(),

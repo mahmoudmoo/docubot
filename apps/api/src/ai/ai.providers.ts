@@ -1,4 +1,5 @@
 import { FakeAiProvider } from './fake-ai.provider';
+import { GeminiChatProvider } from './gemini-chat.provider';
 import { GeminiEmbeddingProvider } from './gemini-embedding.provider';
 
 import type { Env } from '../config/env.schema';
@@ -15,21 +16,10 @@ export interface AiProviders {
   llm: LlmProvider;
 }
 
-export type AiProviderEnv = Pick<Env, 'AI_PROVIDER' | 'GEMINI_API_KEY' | 'GEMINI_EMBEDDING_MODEL'>;
-
-const GEMINI_LLM_PENDING = 'Gemini answers are not available yet (DOC-13)';
-
-/**
- * Placeholder for Gemini answer generation until DOC-13 adds it. It fails on use rather than at
- * boot so production (which must run `AI_PROVIDER=gemini`) serves every other endpoint.
- */
-class PendingGeminiLlm implements LlmProvider {
-  // eslint-disable-next-line require-yield -- fails before producing any piece by design.
-  async *streamAnswer(): AsyncGenerator<string> {
-    // TODO(DOC-13): stream grounded answers from Gemini.
-    await Promise.reject(new Error(GEMINI_LLM_PENDING));
-  }
-}
+export type AiProviderEnv = Pick<
+  Env,
+  'AI_PROVIDER' | 'GEMINI_API_KEY' | 'GEMINI_EMBEDDING_MODEL' | 'GEMINI_CHAT_MODEL'
+>;
 
 /**
  * Builds the AI providers named by the validated `AI_PROVIDER` env variable.
@@ -49,6 +39,6 @@ export function createAiProviders(env: AiProviderEnv): AiProviders {
       apiKey: env.GEMINI_API_KEY,
       model: env.GEMINI_EMBEDDING_MODEL,
     }),
-    llm: new PendingGeminiLlm(),
+    llm: new GeminiChatProvider({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_CHAT_MODEL }),
   };
 }

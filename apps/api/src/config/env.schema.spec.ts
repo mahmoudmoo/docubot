@@ -28,6 +28,7 @@ describe('validateEnv', () => {
       AI_PROVIDER: 'gemini',
       GEMINI_API_KEY: 'test-key-not-real',
       GEMINI_EMBEDDING_MODEL: 'gemini-embedding-001',
+      GEMINI_CHAT_MODEL: 'gemini-3.5-flash-lite',
       APP_VERSION: undefined,
       JWT_ACCESS_SECRET: TEST_SECRET,
       AUTH_RATE_LIMIT: 5,
@@ -87,6 +88,16 @@ describe('validateEnv', () => {
     it('rejects a malformed GEMINI_EMBEDDING_MODEL', () => {
       expect(() => validateEnv({ ...validEnv, GEMINI_EMBEDDING_MODEL: '../../evil?x=1' })).toThrow(
         /GEMINI_EMBEDDING_MODEL/,
+      );
+    });
+
+    it('defaults GEMINI_CHAT_MODEL and rejects a malformed one', () => {
+      expect(validateEnv(validEnv).GEMINI_CHAT_MODEL).toBe('gemini-3.5-flash-lite');
+      expect(
+        validateEnv({ ...validEnv, GEMINI_CHAT_MODEL: 'gemini-3.8-flash' }).GEMINI_CHAT_MODEL,
+      ).toBe('gemini-3.8-flash');
+      expect(() => validateEnv({ ...validEnv, GEMINI_CHAT_MODEL: 'x/../../y' })).toThrow(
+        /GEMINI_CHAT_MODEL/,
       );
     });
   });
