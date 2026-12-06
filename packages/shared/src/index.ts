@@ -155,3 +155,21 @@ export {
   type RotateKeyResponse,
   type UpdateBotInput,
 } from './bot';
+export {
+  VisitorIdSchema,
+  WIDGET_BOT_PER_DAY_DEFAULT,
+  WIDGET_MAX_BODY_BYTES,
+  WIDGET_VISITOR_PER_DAY,
+  WIDGET_VISITOR_PER_MINUTE,
+  WidgetChatRequestSchema,
+  WidgetConfigSchema,
+  WidgetErrorCode,
+  WidgetFeedbackRequestSchema,
+  WidgetFeedbackResponseSchema,
+  WidgetLanguageSchema,
+  type WidgetChatRequest,
+  type WidgetConfig,
+  type WidgetFeedbackRequest,
+  type WidgetFeedbackResponse,
+  type WidgetLanguage,
+} from './widget';
