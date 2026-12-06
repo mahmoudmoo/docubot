@@ -66,7 +66,10 @@ Values are never committed. `.env.example` documents every variable with a safe 
 | Variable                     | Value / notes                                                                                                                                                                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`               | Neon **pooled** connection string (`…-pooler…neon.tech/…?sslmode=require`). The app never uses the direct URL.                                                                                                                                                                  |
-| `AI_PROVIDER`                | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Until DOC-11 the Gemini provider is a placeholder: AI endpoints fail, everything else works.                                                                                                               |
+| `AI_PROVIDER`                | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Embeddings use Gemini (DOC-11); answer generation arrives with DOC-13 (until then the chat endpoints fail, everything else works).                                                                         |
+| `GEMINI_API_KEY`             | **Secret, runtime only. Required with `AI_PROVIDER=gemini`** (the API refuses to boot without it). Google AI Studio key; used only server-side in the `x-goog-api-key` header to `generativelanguage.googleapis.com`, never logged.                                             |
+| `GEMINI_EMBEDDING_MODEL`     | Optional, runtime. Defaults to `gemini-embedding-001` (asked for 768-dim vectors). Change only together with a re-index.                                                                                                                                                        |
+| `CRON_SECRET`                | Optional **Secret**, runtime only, ≥ 16 chars. Vercel Cron sends it as `Authorization: Bearer …` to `GET /internal/ingestion/drain` (daily safety net). Unset: that route answers 401 to everyone; uploads and dashboard polling still process documents.                       |
 | `LOG_LEVEL`                  | `info`                                                                                                                                                                                                                                                                          |
 | `CORS_ORIGINS`               | `https://docubot-web.vercel.app,https://docubot-web-*-mahmoud-ashraf2.vercel.app` (production + previews, see [CORS](#cors))                                                                                                                                                    |
 | `JWT_ACCESS_SECRET`          | **Required.** Signs access tokens (HS256), ≥ 32 chars. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Use different values for Production and Preview. The API refuses to boot without it, or with the `.env.example` placeholder. |
@@ -111,8 +114,15 @@ Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
   time and run in parallel. Rate limits, sessions and caches must live in Postgres or cookies.
 - **Database connections:** use the Neon **pooled** URL (`DATABASE_URL`). Each instance keeps a small `pg`
   pool; PgBouncer on Neon's side absorbs many concurrent instances. Migrations need the direct URL.
-- **Background jobs (pg-boss):** the API only _publishes_ jobs (no supervisor, no cron, a 2-connection pool
-  over `DATABASE_URL`). pg-boss creates its own `pgboss` schema on the first enqueue; no extra variable.
+- **Background jobs (pg-boss) without a worker process:** there is no long-running process for
+  `boss.work()` and Hobby cron runs at most once a day, so the `ingest-document` queue is drained on
+  demand: right after an upload (`waitUntil` keeps the instance alive after the response), whenever the
+  dashboard polls `GET /documents` while a document is `PROCESSING`, and by a daily Vercel Cron
+  (`GET /internal/ingestion/drain`, 03:00 UTC, needs `CRON_SECRET`). A drain processes 2 jobs at a time
+  within a 270 s budget (function limit 300 s on Hobby with Fluid compute), 90 s per attempt, and fails
+  documents stuck `PROCESSING` > 15 min with `TIMEOUT`. pg-boss runs without timers (`supervise: false`,
+  `schedule: false`, 2-connection pool over `DATABASE_URL`); maintenance runs explicitly at the start of
+  each drain. pg-boss creates its own `pgboss` schema on first use. Details: [ARCHITECTURE.md → Ingestion](ARCHITECTURE.md#ingestion).
 - **Cold starts:** the first request after idle boots Nest (~1–2 s).
 
 ## Sessions across two Vercel projects
@@ -173,7 +183,9 @@ pattern; once a custom domain exists, switch previews to `*.preview.<domain>` an
    signed with either value are accepted. After 15 minutes (one access-token lifetime) delete
    `JWT_ACCESS_SECRET_PREVIOUS` and redeploy again. For a suspected leak skip the grace period: replace the
    secret without setting the previous one (every user re-authenticates through their refresh token).
-4. **Other app secrets** (Gemini key from DOC-11): change them in Vercel, then redeploy as above.
+4. **Gemini API key / `CRON_SECRET`:** create the new value (Google AI Studio → API keys; or a random
+   string for `CRON_SECRET`), change it in Vercel `docubot-api` (Production + Preview), redeploy as above,
+   then delete the old Gemini key in AI Studio.
 
 If a secret leaked into Git history: rotate it first, then clean history; gitleaks in CI blocks new leaks.
 
