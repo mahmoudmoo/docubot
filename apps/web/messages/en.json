@@ -144,6 +144,9 @@
       "EXTRACTION_TIMEOUT": "Reading this file took too long.",
       "EXTRACTION_FAILED": "This file could not be read.",
       "ENQUEUE_FAILED": "Processing could not start. Upload the file again.",
+      "EMBEDDING_FAILED": "The AI service could not process this file. Try again later.",
+      "TIMEOUT": "Processing took too long. Try again later.",
+      "INGESTION_FAILED": "Processing failed. Try again later.",
       "unknown": "Processing failed."
     },
     "uploader": {

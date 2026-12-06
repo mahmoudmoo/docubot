@@ -1,28 +1,18 @@
-import { createAiProvider } from './ai.providers';
-import { EMBEDDING_DIMENSIONS } from './embedding-provider';
+import { createAiProviders } from './ai.providers';
 import { FakeAiProvider } from './fake-ai.provider';
 
-describe('createAiProvider', () => {
-  it('returns the deterministic fake provider for AI_PROVIDER=fake', () => {
-    expect(createAiProvider('fake')).toBeInstanceOf(FakeAiProvider);
-  });
-
-  describe('gemini (pending DOC-11)', () => {
-    const provider = createAiProvider('gemini');
-
-    it('is not the fake provider and keeps the stored vector size', () => {
-      expect(provider).not.toBeInstanceOf(FakeAiProvider);
-      expect(provider.dimensions).toBe(EMBEDDING_DIMENSIONS);
+// Only the fake branch is exercised here: test files never select a real provider
+// (scripts/check-no-real-ai.mjs). GeminiEmbeddingProvider has its own spec with mocked HTTP.
+describe('createAiProviders', () => {
+  it('returns one deterministic fake provider for both roles with AI_PROVIDER=fake', () => {
+    const { embedding, llm } = createAiProviders({
+      AI_PROVIDER: 'fake',
+      GEMINI_API_KEY: undefined,
+      GEMINI_EMBEDDING_MODEL: 'gemini-embedding-001',
     });
 
-    it('fails on embed instead of returning fake data', async () => {
-      await expect(provider.embed(['hello'])).rejects.toThrow(/DOC-11/);
-    });
-
-    it('fails on answer instead of returning fake data', async () => {
-      const stream = provider.streamAnswer({ question: 'hi', context: [] });
-
-      await expect(stream[Symbol.asyncIterator]().next()).rejects.toThrow(/DOC-11/);
-    });
+    expect(embedding).toBeInstanceOf(FakeAiProvider);
+    expect(embedding.name).toBe('fake');
+    expect(llm).toBe(embedding);
   });
 });

@@ -9,6 +9,10 @@ function fakeBoss(): jest.Mocked<PgBossClient> {
     start: jest.fn().mockResolvedValue(undefined),
     createQueue: jest.fn().mockResolvedValue(undefined),
     send: jest.fn().mockResolvedValue('job-1'),
+    fetch: jest.fn().mockResolvedValue([]),
+    complete: jest.fn().mockResolvedValue(undefined),
+    fail: jest.fn().mockResolvedValue(undefined),
+    supervise: jest.fn().mockResolvedValue(undefined),
     stop: jest.fn().mockResolvedValue(undefined),
     on: jest.fn(),
   };
@@ -29,6 +33,38 @@ describe('PgBossJobQueue', () => {
     expect(boss.createQueue).toHaveBeenCalledTimes(1);
     expect(boss.send).toHaveBeenNthCalledWith(2, 'ingest-document', { documentId: 'd2' });
     expect(boss.on).toHaveBeenCalledWith('error', expect.any(Function));
+  });
+
+  it('passes job options when given', async () => {
+    const boss = fakeBoss();
+    const queue = new PgBossJobQueue(config, jest.fn().mockResolvedValue(boss));
+
+    await queue.send('q', { a: 1 }, { retryLimit: 3 });
+
+    expect(boss.send).toHaveBeenCalledWith('q', { a: 1 }, { retryLimit: 3 });
+  });
+
+  it('fetches jobs with their retry metadata and settles exactly the fetched attempt', async () => {
+    const boss = fakeBoss();
+    boss.fetch.mockResolvedValue([
+      { id: 'j1', data: { documentId: 'd1' }, retryCount: 1, retryLimit: 3, extra: true },
+    ] as never);
+    const queue = new PgBossJobQueue(config, jest.fn().mockResolvedValue(boss));
+
+    const [job] = await queue.fetch('q', 2);
+    expect(job).toEqual({ id: 'j1', data: { documentId: 'd1' }, retryCount: 1, retryLimit: 3 });
+    expect(boss.fetch).toHaveBeenCalledWith('q', { batchSize: 2, includeMetadata: true });
+    expect(boss.createQueue).toHaveBeenCalledTimes(1);
+
+    if (!job) {
+      throw new Error('expected a job');
+    }
+    await queue.complete('q', job);
+    await queue.fail('q', job, { code: 'TIMEOUT' });
+    await queue.maintain('q');
+    expect(boss.complete).toHaveBeenCalledWith('q', { id: 'j1', retryCount: 1 });
+    expect(boss.fail).toHaveBeenCalledWith('q', { id: 'j1', retryCount: 1 }, { code: 'TIMEOUT' });
+    expect(boss.supervise).toHaveBeenCalledWith('q');
   });
 
   it('logs pg-boss error events instead of crashing', async () => {

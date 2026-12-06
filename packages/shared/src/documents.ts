@@ -72,6 +72,12 @@ export const DocumentErrorCode = {
   EXTRACTION_TIMEOUT: 'EXTRACTION_TIMEOUT',
   EXTRACTION_FAILED: 'EXTRACTION_FAILED',
   ENQUEUE_FAILED: 'ENQUEUE_FAILED',
+  /** The embedding provider kept failing (rate limit, outage, rejected request). */
+  EMBEDDING_FAILED: 'EMBEDDING_FAILED',
+  /** Ingestion did not finish in time (slow provider, or the invocation was cut off). */
+  TIMEOUT: 'TIMEOUT',
+  /** Ingestion failed for another reason (e.g. the database) after every retry. */
+  INGESTION_FAILED: 'INGESTION_FAILED',
 } as const;
 
 export type DocumentErrorCode = (typeof DocumentErrorCode)[keyof typeof DocumentErrorCode];

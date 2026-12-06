@@ -7,6 +7,15 @@ import { expectNoA11yViolations } from '../support/a11y';
 import type { ApiClient } from '../support/api-client';
 import type { Page, TestInfo } from '@playwright/test';
 
+/** A chunk count: digits (Latin or Arabic-Indic), not zero. */
+const POSITIVE_NUMBER = /^[1-9١-٩][0-9٠-٩]*$/;
+
+/**
+ * Makes the fake AI provider fail the embedding (mirrors FAKE_EMBEDDING_FAILURE_MARKER in
+ * apps/api/src/ai/fake-ai.provider.ts; the E2E API always runs AI_PROVIDER=fake).
+ */
+const FAKE_EMBEDDING_FAILURE_MARKER = '[fake-ai:fail-embedding]';
+
 function localeOf(testInfo: TestInfo): AppLocale {
   return (testInfo.project.use.locale ?? '').startsWith('ar') ? 'ar' : 'en';
 }
@@ -32,7 +41,7 @@ async function newOwner(page: Page, api: ApiClient, testInfo: TestInfo): Promise
 }
 
 test.describe('knowledge base', () => {
-  test('the owner uploads faq.txt and a PDF and both appear as Processing', async ({
+  test('the owner uploads faq.txt and a PDF and both turn Ready with a chunk count', async ({
     page,
     api,
   }, testInfo) => {
@@ -46,13 +55,38 @@ test.describe('knowledge base', () => {
     await kb.pickFixtures('faq.txt', 'english.pdf');
 
     await expect(kb.table).toBeVisible();
-    await expect(kb.row('faq.txt')).toContainText(kb.copy.processing);
-    await expect(kb.row('english.pdf')).toContainText(kb.copy.processing);
     await expect(kb.table.getByRole('row')).toHaveCount(3);
+    // Processed in the background right after the upload; the page polls until it is done.
+    for (const name of ['faq.txt', 'english.pdf']) {
+      await expect(kb.row(name)).toContainText(kb.copy.ready, { timeout: 20_000 });
+      await expect(kb.chunkCell(name)).toHaveText(POSITIVE_NUMBER);
+    }
 
     // Stored on the server: still there after a reload.
     await page.reload();
     await expect(kb.row('faq.txt')).toBeVisible();
+  });
+
+  test('a provider failure ends in Failed with the reason in a tooltip', async ({
+    page,
+    api,
+  }, testInfo) => {
+    const kb = new KnowledgeBasePage(page, localeOf(testInfo));
+    await newOwner(page, api, testInfo);
+    await kb.goto();
+    await expect(kb.dropzone).toBeVisible();
+
+    await kb.fileInput.setInputFiles({
+      name: 'broken.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(`Prices for 2026. ${FAKE_EMBEDDING_FAILURE_MARKER}`),
+    });
+
+    const badge = kb.row('broken.txt').getByRole('button', { name: kb.copy.failed });
+    await expect(badge).toBeVisible({ timeout: 20_000 });
+    await badge.focus();
+    await expect(page.getByRole('tooltip')).toHaveText(kb.copy.embeddingFailed);
+    await expect(badge).toHaveAccessibleDescription(kb.copy.embeddingFailed);
   });
 
   test('an unsupported or disguised file shows a translated error and is not stored', async ({
@@ -136,7 +170,8 @@ test.describe('onboarding step 2', () => {
       name: locale === 'ar' ? 'المستندات المرفوعة' : 'Uploaded documents',
     });
     await expect(list).toContainText('faq.txt');
-    await expect(list).toContainText(kb.copy.processing);
+    // Processing, or already Ready: ingestion starts right after the upload.
+    await expect(list).toContainText(kb.copy.processingOrReady);
     await expect(wizard.next).toBeEnabled();
     await expectNoA11yViolations(page);
 

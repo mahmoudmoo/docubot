@@ -132,8 +132,107 @@ erDiagram
 
 - `pnpm db:seed` creates the Smile Care demo from the prototype: owner `owner@smilecare.example`
   (password from `SEED_OWNER_PASSWORD`), workspace, bot "Smile Assistant", the five demo documents
-  (text fixtures in `apps/api/prisma/fixtures/`, chunked and embedded with `FakeAiProvider`) and
+  (text fixtures in `apps/api/prisma/fixtures/`, chunked by the ingestion chunker and embedded with the configured provider, `FakeAiProvider` by default) and
   conversations #1038–#1042. It runs in one transaction and does nothing if the owner already exists.
 - Integration tests use `apps/api/test/db.ts` (one Testcontainers Postgres per run, migrated once, truncated
   before each test) and the factories in `apps/api/test/factories/`. Set `TEST_DATABASE_URL` to reuse the
   `db-test` service from `docker-compose.yml` (port 5433) instead of starting a container.
+
+## Ingestion
+
+Every uploaded document goes `PROCESSING` → `READY` (with its chunk count) or `FAILED` (with a safe
+error code the dashboard translates). Code: `apps/api/src/ingestion/` and `apps/api/src/ai/`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Owner as Owner (dashboard)
+    participant API as API (Vercel Function)
+    participant PG as Postgres (Document, Chunk, pgboss)
+    participant Gemini as Gemini API
+
+    Owner->>API: POST /documents (file)
+    API->>PG: INSERT Document (PROCESSING, extracted text)
+    API->>PG: pg-boss send ingest-document {documentId}
+    API-->>Owner: 201 [PROCESSING]
+    Note over API: waitUntil(drain): the instance keeps running after the response
+    loop until no job is due or the time budget is spent
+        API->>PG: maintain (expire jobs of dead invocations), fetch ≤ 2 jobs (SKIP LOCKED)
+        API->>PG: load Document by id (skip unless PROCESSING)
+        API->>API: chunk text (~800 tokens, ~120 overlap)
+        API->>Gemini: batchEmbedContents (≤ 100 texts, RETRIEVAL_DOCUMENT, 768 dims)
+        alt success
+            Gemini-->>API: vectors
+            API->>PG: one transaction: READY + chunkCount, delete old chunks, insert new chunks
+            API->>PG: complete job
+        else 429 / 5xx / timeout
+            API->>Gemini: retry ×3 in the call (1 s, 2 s, 4 s + jitter, honours Retry-After)
+            API->>PG: fail job → pg-boss retries it (3×, ~10 s → 20 s → 40 s backoff)
+            Note over API,PG: last attempt failed → Document FAILED (EMBEDDING_FAILED / TIMEOUT)
+        end
+    end
+    API->>PG: Documents PROCESSING > 15 min (job lost) → FAILED (TIMEOUT)
+    loop every 3 s while a document is PROCESSING
+        Owner->>API: GET /documents
+        API-->>Owner: statuses (and kicks another drain in the background)
+    end
+```
+
+### No worker process: on-demand drains
+
+Production runs on Vercel Functions, which have no long-running process for `boss.work()`, and Hobby
+cron runs at most once a day. The `ingest-document` queue is therefore **drained on demand** by
+`IngestionWorker.drain()`, started by `IngestionTrigger.kick()` without delaying the response:
+
+1. **After an upload** — inside the upload request, via `waitUntil` from `@vercel/functions`. This drain
+   also waits (polling every 5 s) for retries scheduled with backoff while documents are still
+   `PROCESSING`, so a rate-limited document is normally finished in the same invocation.
+2. **While the dashboard polls** — `GET /documents` kicks a drain when the workspace still has
+   `PROCESSING` documents (the dashboard polls every 3 s in that case). This picks up retries whose
+   backoff outlived the upload invocation.
+3. **Daily Vercel Cron** — `GET /internal/ingestion/drain` (03:00 UTC, `apps/api/vercel.json`),
+   authenticated with `Authorization: Bearer $CRON_SECRET`; closed (401) when `CRON_SECRET` is unset.
+
+Bounds per invocation (`DEFAULT_INGESTION_SETTINGS`): 2 jobs in parallel, a 270 s budget (the Hobby
+function limit is 300 s), 90 s per attempt (a new job only starts if a whole attempt still fits), job
+expiry 120 s. One drain at a time per instance; several instances are safe because pg-boss claims jobs
+with `SKIP LOCKED`. Each drain first runs pg-boss maintenance (`supervise`), which puts jobs of an
+invocation that was killed mid-attempt back into retry, and ends by failing documents that have been
+`PROCESSING` for more than 15 minutes (their job was lost) with `TIMEOUT` — so no document stays
+`PROCESSING` forever.
+
+Locally, in tests and in E2E the same code runs: `waitUntil` is a no-op and the Node process finishes
+the drain itself.
+
+### Chunking
+
+`chunker.ts` splits recursively: paragraphs → sentences (`. ! ? ؟ ۔ ،` and line breaks) → words, then
+packs pieces greedily into chunks of at most **3 200 characters (~800 tokens)**, each starting with the
+last **~480 characters (~120 tokens)** of the previous chunk, cut at a word boundary. Words are never split
+(only a single "word" longer than a whole chunk is). Fragments under 40 characters are dropped unless they
+are the whole document. Markdown documents start a new chunk at every heading and prefix each chunk with
+its nearest heading.
+
+Why these sizes: ~800 tokens holds a whole answer with its context (a price-list section, a policy
+paragraph) while keeping each chunk about one topic; the 15 % overlap keeps a sentence that straddles a
+border whole in at least one chunk. **Tuning:** change `DEFAULT_MAX_CHUNK_CHARS` /
+`DEFAULT_OVERLAP_CHARS` in `chunker.ts` (smaller chunks → more precise citations but less context per
+hit; more overlap → fewer cut sentences but more duplicate vectors), then re-index documents (DOC-12).
+Tokens are estimated as 4 characters; Arabic uses more tokens per character, still far below the
+embedding model's input limit.
+
+### Embeddings and failures
+
+- `AI_PROVIDER=gemini` → `GeminiEmbeddingProvider` (REST `batchEmbedContents` on
+  `generativelanguage.googleapis.com` only, model `GEMINI_EMBEDDING_MODEL`, `outputDimensionality: 768`,
+  `RETRIEVAL_DOCUMENT` for chunks and `RETRIEVAL_QUERY` for questions, vectors L2-normalised). Up to 100
+  texts per request, 20 s timeout per call, 4 attempts on 429/5xx/network errors/timeouts with exponential
+  backoff and jitter. The key travels only in the `x-goog-api-key` header and is never logged.
+  `AI_PROVIDER=fake` → `FakeAiProvider` (tests, CI, local dev; refused in production).
+- Job handler (`IngestionService`): skips a document that is not `PROCESSING` (idempotent), replaces its
+  chunks in one transaction (re-index safe), logs ids, counts, durations and the provider name — never
+  document text. The job payload holds only the document id.
+- Error codes stored in `Document.error`: `EMBEDDING_FAILED` (the provider kept failing or rejected the
+  request), `TIMEOUT` (an attempt ran out of time, or the job was lost), `INGESTION_FAILED` (another error,
+  e.g. the database, after every retry), `NO_TEXT_FOUND` (nothing to embed). Upload-time codes
+  (`EXTRACTION_*`, `ENQUEUE_FAILED`) are set by DOC-10.

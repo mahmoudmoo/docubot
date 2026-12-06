@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { argon2id, hash } from 'argon2';
 
-import { chunkText } from '../../src/database/seed/chunk-text';
 import { generatePublicKey } from '../../src/database/seed/public-key';
+import { chunkText } from '../../src/ingestion/chunker';
 import {
   DEMO_BOT,
   DEMO_CONVERSATIONS,
@@ -84,7 +84,10 @@ export async function seedDemo(options: SeedDemoOptions): Promise<SeedDemoResult
 
   // Slow work (hashing, embedding) happens before the transaction to keep it short.
   const documents = await prepareDocuments(embedder);
-  const questionEmbeddings = await embedder.embed(DEMO_CONVERSATIONS.map((c) => c.question));
+  const questionEmbeddings = await embedder.embed(
+    DEMO_CONVERSATIONS.map((c) => c.question),
+    { task: 'query' },
+  );
   const passwordHash = await hash(ownerPassword, { type: argon2id });
 
   await prisma.$transaction(

@@ -9,9 +9,10 @@ import {
   MAX_FILES_PER_UPLOAD,
 } from '@docubot/shared';
 
+import { IngestionPublisher } from '../ingestion/ingestion.publisher';
+import { IngestionTrigger } from '../ingestion/ingestion.trigger';
 import { type DocumentRecord, DocumentsRepository, type NewDocument } from './documents.repository';
 import { TextExtractor } from './extraction/text-extractor';
-import { IngestionPublisher } from './ingestion/ingestion.publisher';
 import { sanitizeFileName, uniqueFileName } from './upload/file-name';
 import { type IncomingFile, isIncomingFile, validateUpload } from './upload/file-validator';
 
@@ -38,11 +39,22 @@ export class DocumentsService {
     private readonly documents: DocumentsRepository,
     private readonly extractor: TextExtractor,
     private readonly ingestion: IngestionPublisher,
+    private readonly trigger: IngestionTrigger,
   ) {}
 
-  /** Documents of the workspace, newest first, optionally filtered by status. */
+  /**
+   * Documents of the workspace, newest first, optionally filtered by status.
+   *
+   * While any listed document is still `PROCESSING` the dashboard polls this endpoint, so it
+   * also kicks a background ingestion drain: that is how retries scheduled with backoff run
+   * without a worker process (docs/ARCHITECTURE.md → Ingestion).
+   */
   async list(workspaceId: string, query: ListDocumentsQuery): Promise<Document[]> {
-    return (await this.documents.list(workspaceId, query.status)).map(toDocument);
+    const documents = await this.documents.list(workspaceId, query.status);
+    if (documents.some((document) => document.status === 'PROCESSING')) {
+      this.trigger.kick();
+    }
+    return documents.map(toDocument);
   }
 
   /**
@@ -52,7 +64,8 @@ export class DocumentsService {
    * before anything is stored, so the owner never ends up with half an upload. A file that is
    * valid but has no extractable text (scanned PDF) or cannot be parsed is stored as `FAILED`
    * with the reason, so the owner sees what happened to it. Readable files are stored as
-   * `PROCESSING` and queued for ingestion (DOC-11). The uploaded bytes are never stored.
+   * `PROCESSING`, queued for ingestion and processed in the background right after the
+   * response. The uploaded bytes are never stored.
    *
    * @throws BadRequestException `VALIDATION_ERROR` without files, `TOO_MANY_FILES` above the limit.
    * @throws PayloadTooLargeException / UnsupportedMediaTypeException from the file validator.
@@ -120,16 +133,22 @@ export class DocumentsService {
     created: DocumentRecord[],
   ): Promise<DocumentRecord[]> {
     const failed: string[] = [];
+    let queued = 0;
     for (const document of created) {
       if (document.status !== 'PROCESSING') {
         continue;
       }
       try {
         await this.ingestion.publish(document.id);
+        queued++;
       } catch (error) {
         this.logger.error({ err: error, documentId: document.id }, 'Could not queue ingestion');
         failed.push(document.id);
       }
+    }
+    if (queued > 0) {
+      // Retries are waited for in this invocation too: the owner is watching the upload.
+      this.trigger.kick({ waitForRetries: true });
     }
     if (failed.length === 0) {
       return created;

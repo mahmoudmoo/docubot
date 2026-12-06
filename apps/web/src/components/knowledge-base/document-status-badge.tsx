@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Badge, type BadgeStatus } from '@/components/ui/badge';
-import type { Document, DocumentStatus } from '@docubot/shared';
+import { type Document, DocumentErrorCode, type DocumentStatus } from '@docubot/shared';
 
 const BADGE: Record<DocumentStatus, BadgeStatus> = {
   READY: 'ready',
@@ -12,15 +12,10 @@ const BADGE: Record<DocumentStatus, BadgeStatus> = {
   FAILED: 'failed',
 };
 
-const KNOWN_ERRORS = new Set([
-  'NO_TEXT_FOUND',
-  'EXTRACTION_TIMEOUT',
-  'EXTRACTION_FAILED',
-  'ENQUEUE_FAILED',
-] as const);
-type KnownError = typeof KNOWN_ERRORS extends Set<infer T> ? T : never;
+// Every code the API can store has a translation (kb.documentErrors.*); others fall back to "unknown".
+const KNOWN_ERRORS: ReadonlySet<string> = new Set(Object.values(DocumentErrorCode));
 
-const isKnownError = (error: string): error is KnownError => KNOWN_ERRORS.has(error as KnownError);
+const isKnownError = (error: string): error is DocumentErrorCode => KNOWN_ERRORS.has(error);
 
 /**
  * Ready / Processing / Failed. A failed document's badge is focusable and shows why it failed in

@@ -2,30 +2,42 @@ import { Global, Module } from '@nestjs/common';
 
 import { AppConfigService } from '../config/app-config.service';
 import {
-  type AiProvider,
-  createAiProvider,
+  type AiProviders,
+  createAiProviders,
   EMBEDDING_PROVIDER,
   LLM_PROVIDER,
 } from './ai.providers';
 
-const AI_PROVIDER = Symbol('AI_PROVIDER');
+const AI_PROVIDERS = Symbol('AI_PROVIDERS');
 
 /**
- * Provides {@link EMBEDDING_PROVIDER} and {@link LLM_PROVIDER}, both backed by one instance
- * chosen by `AI_PROVIDER`. Feature modules inject the tokens and never the concrete class,
- * so tests and CI run on the fake provider without code changes.
+ * Provides {@link EMBEDDING_PROVIDER} and {@link LLM_PROVIDER}, chosen by `AI_PROVIDER` in a
+ * factory provider. Feature modules inject the tokens and never the concrete classes, so tests
+ * and CI run on the fake provider without code changes.
  */
 @Global()
 @Module({
   providers: [
     {
-      provide: AI_PROVIDER,
+      provide: AI_PROVIDERS,
       inject: [AppConfigService],
-      useFactory: (config: AppConfigService): AiProvider =>
-        createAiProvider(config.get('AI_PROVIDER')),
+      useFactory: (config: AppConfigService): AiProviders =>
+        createAiProviders({
+          AI_PROVIDER: config.get('AI_PROVIDER'),
+          GEMINI_API_KEY: config.get('GEMINI_API_KEY'),
+          GEMINI_EMBEDDING_MODEL: config.get('GEMINI_EMBEDDING_MODEL'),
+        }),
     },
-    { provide: EMBEDDING_PROVIDER, useExisting: AI_PROVIDER },
-    { provide: LLM_PROVIDER, useExisting: AI_PROVIDER },
+    {
+      provide: EMBEDDING_PROVIDER,
+      inject: [AI_PROVIDERS],
+      useFactory: (providers: AiProviders) => providers.embedding,
+    },
+    {
+      provide: LLM_PROVIDER,
+      inject: [AI_PROVIDERS],
+      useFactory: (providers: AiProviders) => providers.llm,
+    },
   ],
   exports: [EMBEDDING_PROVIDER, LLM_PROVIDER],
 })

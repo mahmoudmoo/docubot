@@ -61,6 +61,17 @@ export const EnvSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     // Optional here so the default can depend on NODE_ENV (see the refinement below).
     AI_PROVIDER: z.enum(AI_PROVIDERS).optional(),
+    // Gemini API key (runtime secret). Required when AI_PROVIDER=gemini; never logged or echoed.
+    GEMINI_API_KEY: z.string().trim().min(1).optional(),
+    // Gemini embedding model; asked for 768-dim output to match Chunk.embedding vector(768).
+    GEMINI_EMBEDDING_MODEL: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9.-]{0,63}$/, 'must be a model id like gemini-embedding-001')
+      .default('gemini-embedding-001'),
+    // Shared secret Vercel Cron sends as "Authorization: Bearer <CRON_SECRET>" to the ingestion
+    // drain route. Unset: the route rejects every call (on-demand drains still run).
+    CRON_SECRET: z.string().min(16, { error: 'must be at least 16 characters' }).optional(),
     // Build identifier reported by GET /health. The deploy workflow sets it to the deployed
     // commit SHA; Vercel's own Git deployments (PR previews) expose VERCEL_GIT_COMMIT_SHA.
     APP_VERSION: BuildId.optional(),
@@ -91,6 +102,13 @@ export const EnvSchema = z
         code: 'custom',
         path: ['AI_PROVIDER'],
         message: 'must be "gemini" when NODE_ENV=production (the fake provider is test-only)',
+      });
+    }
+    if (env.AI_PROVIDER === 'gemini' && env.GEMINI_API_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GEMINI_API_KEY'],
+        message: 'is required when AI_PROVIDER=gemini',
       });
     }
     if (env.NODE_ENV === 'production' && env.JWT_ACCESS_SECRET === EXAMPLE_JWT_SECRET) {

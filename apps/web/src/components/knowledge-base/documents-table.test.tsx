@@ -90,10 +90,23 @@ describe('DocumentStatusBadge', () => {
     ['EXTRACTION_TIMEOUT', 'Reading this file took too long.'],
     ['EXTRACTION_FAILED', 'This file could not be read.'],
     ['ENQUEUE_FAILED', 'Processing could not start. Upload the file again.'],
+    ['EMBEDDING_FAILED', 'The AI service could not process this file. Try again later.'],
+    ['TIMEOUT', 'Processing took too long. Try again later.'],
+    ['INGESTION_FAILED', 'Processing failed. Try again later.'],
     ['SOMETHING_NEW', 'Processing failed.'],
     [null, 'Processing failed.'],
   ])('describes the failure %s', (error, text) => {
     renderWithIntl(<DocumentStatusBadge document={{ status: 'FAILED', error }} />);
     expect(screen.getByRole('button', { name: 'Failed' })).toHaveAccessibleDescription(text);
+  });
+
+  it('explains ingestion failures in Arabic too', () => {
+    renderWithIntl(
+      <DocumentStatusBadge document={{ status: 'FAILED', error: 'EMBEDDING_FAILED' }} />,
+      'ar',
+    );
+    expect(screen.getByRole('button', { name: 'فشل' })).toHaveAccessibleDescription(
+      'تعذّر على خدمة الذكاء الاصطناعي معالجة هذا الملف. حاول مرة أخرى لاحقًا.',
+    );
   });
 });

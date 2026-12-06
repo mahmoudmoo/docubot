@@ -12,6 +12,8 @@ const validEnv = {
   LOG_LEVEL: 'warn',
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/docubot',
   AI_PROVIDER: 'gemini',
+  // Placeholder: the Gemini provider is never called in tests.
+  GEMINI_API_KEY: 'test-key-not-real',
   JWT_ACCESS_SECRET: TEST_SECRET,
 };
 
@@ -24,6 +26,8 @@ describe('validateEnv', () => {
       LOG_LEVEL: 'warn',
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/docubot',
       AI_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'test-key-not-real',
+      GEMINI_EMBEDDING_MODEL: 'gemini-embedding-001',
       APP_VERSION: undefined,
       JWT_ACCESS_SECRET: TEST_SECRET,
       AUTH_RATE_LIMIT: 5,
@@ -72,6 +76,27 @@ describe('validateEnv', () => {
 
     it('rejects an unknown provider', () => {
       expect(() => validateEnv({ ...validEnv, AI_PROVIDER: 'openai' })).toThrow(/AI_PROVIDER/);
+    });
+
+    it('requires GEMINI_API_KEY for the gemini provider, without echoing any value', () => {
+      expect(() => validateEnv({ ...validEnv, GEMINI_API_KEY: undefined })).toThrow(
+        /GEMINI_API_KEY: is required when AI_PROVIDER=gemini/,
+      );
+    });
+
+    it('rejects a malformed GEMINI_EMBEDDING_MODEL', () => {
+      expect(() => validateEnv({ ...validEnv, GEMINI_EMBEDDING_MODEL: '../../evil?x=1' })).toThrow(
+        /GEMINI_EMBEDDING_MODEL/,
+      );
+    });
+  });
+
+  describe('CRON_SECRET', () => {
+    it('is optional and must be long enough when set', () => {
+      expect(validateEnv(validEnv).CRON_SECRET).toBeUndefined();
+      expect(() => validateEnv({ ...validEnv, CRON_SECRET: 'short' })).toThrow(/CRON_SECRET/);
+      const secret = randomBytes(24).toString('hex');
+      expect(validateEnv({ ...validEnv, CRON_SECRET: secret }).CRON_SECRET).toBe(secret);
     });
   });
 
