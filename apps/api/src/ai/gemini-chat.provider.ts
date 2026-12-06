@@ -47,7 +47,13 @@ export type StreamingFetch = (
   init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<StreamingFetchResponse>;
 
-const globalFetch: StreamingFetch = (url, init) => fetch(url, init);
+/**
+ * The global fetch. The assertion is a no-op locally but needed on Vercel, whose TypeScript step
+ * resolves the global `Response` type to an empty declaration (see StreamingFetchResponse).
+ */
+const globalFetch: StreamingFetch = (url, init) =>
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+  fetch(url, init) as Promise<StreamingFetchResponse>;
 
 /** One `data:` payload of `streamGenerateContent?alt=sse`. Unknown fields are ignored. */
 const StreamChunkSchema = z.object({

@@ -66,11 +66,14 @@ function parseContext(turn: string): { documents: PromptDocument[]; outside: str
   return { documents, outside: context.replace(DOCUMENT_BLOCK, '') };
 }
 
-/** 32-bit FNV-1a: tiny, fast and stable across runs and platforms. */
+/**
+ * 32-bit FNV-1a over code points: tiny, fast and stable across runs and platforms. Iterating the
+ * string (not indexing up to `.length`) keeps the loop bounded by the text itself.
+ */
 function fnv1a(text: string): number {
   let hash = 0x81_1c_9d_c5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
+  for (const char of text) {
+    hash ^= char.codePointAt(0) ?? 0;
     hash = Math.imul(hash, 0x01_00_01_93);
   }
   return hash >>> 0;
