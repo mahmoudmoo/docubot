@@ -13,7 +13,7 @@ import { type DocumentRecord, DocumentsRepository, type NewDocument } from './do
 import { TextExtractor } from './extraction/text-extractor';
 import { IngestionPublisher } from './ingestion/ingestion.publisher';
 import { sanitizeFileName, uniqueFileName } from './upload/file-name';
-import { type IncomingFile, validateUpload } from './upload/file-validator';
+import { type IncomingFile, isIncomingFile, validateUpload } from './upload/file-validator';
 
 function toDocument(record: DocumentRecord): Document {
   return { ...record, createdAt: record.createdAt.toISOString() };
@@ -58,7 +58,10 @@ export class DocumentsService {
    * @throws PayloadTooLargeException / UnsupportedMediaTypeException from the file validator.
    * @throws ConflictException `DOCUMENT_LIMIT_REACHED` when the workspace would exceed its quota.
    */
-  async upload(workspaceId: string, files: readonly IncomingFile[]): Promise<Document[]> {
+  async upload(workspaceId: string, uploaded: unknown): Promise<Document[]> {
+    // Threat: parameter tampering. Only an array of real files (as Multer builds it) is accepted,
+    // so a string or object smuggled in by a misconfigured parser is never treated as files.
+    const files: IncomingFile[] = Array.isArray(uploaded) ? uploaded.filter(isIncomingFile) : [];
     if (files.length === 0) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_ERROR,

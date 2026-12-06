@@ -126,12 +126,23 @@ describe('DocumentsService.upload', () => {
     ]);
   });
 
-  it('rejects a request without files', async () => {
+  it('rejects a request without files, or a files value that is not an array', async () => {
     const { service } = setup();
+    await expect(errorOf(service.upload('ws-1', 'files'))).resolves.toEqual({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+    });
     await expect(errorOf(service.upload('ws-1', []))).resolves.toEqual({
       status: 400,
       code: 'VALIDATION_ERROR',
     });
+  });
+
+  it('ignores entries that are not files', async () => {
+    const { service } = setup();
+    await expect(
+      errorOf(service.upload('ws-1', [{ originalname: 'x.txt' }, null, 'faq.txt'])),
+    ).resolves.toEqual({ status: 400, code: 'VALIDATION_ERROR' });
   });
 
   it('rejects more than 5 files', async () => {

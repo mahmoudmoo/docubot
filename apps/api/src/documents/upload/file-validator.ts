@@ -16,6 +16,20 @@ export interface IncomingFile {
   buffer: Buffer;
 }
 
+/** Whether a value has the shape of a Multer memory-storage file. */
+export function isIncomingFile(value: unknown): value is IncomingFile {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const file = value as Partial<Record<keyof IncomingFile, unknown>>;
+  return (
+    typeof file.originalname === 'string' &&
+    typeof file.mimetype === 'string' &&
+    typeof file.size === 'number' &&
+    Buffer.isBuffer(file.buffer)
+  );
+}
+
 const PDF_MAGIC = Buffer.from('%PDF-', 'latin1');
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
