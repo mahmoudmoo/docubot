@@ -33,8 +33,18 @@ describe('validateEnv', () => {
       JWT_ACCESS_SECRET: TEST_SECRET,
       AUTH_RATE_LIMIT: 5,
       AUTH_COOKIE_PATH_PREFIX: '/api',
+      WIDGET_BOT_DAILY_LIMIT: 2000,
       TRUST_PROXY: false,
     });
+  });
+
+  it('reads the per-bot widget quota and rejects nonsense', () => {
+    expect(validateEnv({ ...validEnv, WIDGET_BOT_DAILY_LIMIT: '500' }).WIDGET_BOT_DAILY_LIMIT).toBe(
+      500,
+    );
+    expect(() => validateEnv({ ...validEnv, WIDGET_BOT_DAILY_LIMIT: '0' })).toThrow(
+      /WIDGET_BOT_DAILY_LIMIT/,
+    );
   });
 
   it('applies defaults for optional variables', () => {

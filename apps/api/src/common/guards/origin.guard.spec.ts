@@ -1,5 +1,7 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
+import { WidgetRoute } from '../../public/widget-route.decorator';
 import { OriginGuard } from './origin.guard';
 
 import type { AppConfigService } from '../../config/app-config.service';
@@ -7,11 +9,28 @@ import type { AppConfigService } from '../../config/app-config.service';
 const config = {
   get: () => ['https://docubot-web.vercel.app', 'https://docubot-web-*-team.vercel.app'],
 } as unknown as AppConfigService;
-const guard = new OriginGuard(config);
+const reflector = new Reflector();
+const guard = new OriginGuard(config, reflector);
 
-function contextFor(method: string, headers: Record<string, string>): ExecutionContext {
+// A controller without widget metadata (plain object: the guard only reads its metadata).
+const DashboardController = {};
+
+@WidgetRoute()
+class WidgetController {}
+
+const handler = (): undefined => undefined;
+
+function contextFor(
+  method: string,
+  headers: Record<string, string>,
+  controller: object = DashboardController,
+): ExecutionContext {
   const req = { method, get: (name: string) => headers[name.toLowerCase()] };
-  return { switchToHttp: () => ({ getRequest: () => req }) } as unknown as ExecutionContext;
+  return {
+    switchToHttp: () => ({ getRequest: () => req }),
+    getHandler: () => handler,
+    getClass: () => controller,
+  } as unknown as ExecutionContext;
 }
 
 describe('OriginGuard', () => {
@@ -48,5 +67,11 @@ describe('OriginGuard', () => {
 
   it.each(['PUT', 'PATCH', 'DELETE'])('checks %s too', (method) => {
     expect(() => guard.canActivate(contextFor(method, {}))).toThrow(ForbiddenException);
+  });
+
+  it('leaves cookie-less widget routes to the per-bot BotOriginGuard', () => {
+    const customerSite = { origin: 'https://clinic.example' };
+    expect(guard.canActivate(contextFor('POST', customerSite, WidgetController))).toBe(true);
+    expect(() => guard.canActivate(contextFor('POST', customerSite))).toThrow(ForbiddenException);
   });
 });

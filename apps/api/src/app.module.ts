@@ -15,6 +15,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { DatabaseModule } from './database/database.module';
 import { DocumentsModule } from './documents/documents.module';
 import { HealthModule } from './health/health.module';
+import { PublicModule } from './public/public.module';
 import { QueueModule } from './queue/queue.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
@@ -36,6 +37,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     DocumentsModule,
     ChatModule,
     ConversationsModule,
+    PublicModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
