@@ -48,7 +48,7 @@ function setup(...responses: (Response | Error | DOMException)[]) {
   const provider = new GeminiEmbeddingProvider({
     apiKey: API_KEY,
     model: MODEL,
-    fetch: fetchMock as unknown as typeof fetch,
+    fetch: fetchMock,
     sleep,
     random: () => 0.5,
   });

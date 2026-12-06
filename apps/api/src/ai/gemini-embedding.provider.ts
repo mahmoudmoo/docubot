@@ -29,6 +29,28 @@ const MAX_DELAY_MS = 30_000;
 const taskType = (task: EmbeddingTask): string =>
   task === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT';
 
+/**
+ * The parts of a fetch response this provider reads. Declared structurally instead of using the
+ * global `Response` type, which Vercel's build-time TypeScript step resolves to an empty
+ * declaration (it failed the preview build).
+ */
+export interface FetchResponse {
+  ok: boolean;
+  status: number;
+  headers: { get: (name: string) => string | null };
+  body: { cancel: () => Promise<void> } | null;
+  json: () => Promise<unknown>;
+}
+
+export type FetchLike = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal },
+) => Promise<FetchResponse>;
+
+// The assertion is a no-op locally but needed where the global `Response` type is empty (see above).
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+const globalFetch: FetchLike = (url, init) => fetch(url, init) as Promise<FetchResponse>;
+
 const BatchResponseSchema = z.object({
   embeddings: z.array(z.object({ values: z.array(z.number()) })),
 });
@@ -38,7 +60,7 @@ export interface GeminiEmbeddingOptions {
   /** e.g. `gemini-embedding-001` (env `GEMINI_EMBEDDING_MODEL`). */
   model: string;
   /** Injected in unit tests; the global `fetch` otherwise. */
-  fetch?: typeof fetch;
+  fetch?: FetchLike;
   /** Injected in unit tests so backoff does not really wait. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** Jitter source, injected in unit tests. */
@@ -56,7 +78,7 @@ function normalize(values: number[]): number[] {
 }
 
 /** Seconds from a `Retry-After` header, if it holds a plain number. */
-function retryAfterMs(response: Response): number | null {
+function retryAfterMs(response: FetchResponse): number | null {
   const header = response.headers.get('retry-after');
   const seconds = header === null ? Number.NaN : Number(header);
   return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : null;
@@ -75,12 +97,12 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
   readonly name = 'gemini';
   readonly dimensions = EMBEDDING_DIMENSIONS;
   private readonly logger = new Logger(GeminiEmbeddingProvider.name);
-  private readonly fetch: typeof fetch;
+  private readonly fetch: FetchLike;
   private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   private readonly random: () => number;
 
   constructor(private readonly options: GeminiEmbeddingOptions) {
-    this.fetch = options.fetch ?? fetch;
+    this.fetch = options.fetch ?? globalFetch;
     this.sleep = options.sleep ?? defaultSleep;
     this.random = options.random ?? Math.random;
   }
@@ -103,7 +125,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     let lastError: EmbeddingError | undefined;
     for (let attempt = 1; attempt <= GEMINI_MAX_ATTEMPTS; attempt++) {
       signal?.throwIfAborted();
-      let response: Response;
+      let response: FetchResponse;
       try {
         response = await this.request(texts, task, signal);
       } catch (error) {
@@ -146,7 +168,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     texts: readonly string[],
     task: EmbeddingTask,
     signal: AbortSignal | undefined,
-  ): Promise<Response> {
+  ): Promise<FetchResponse> {
     const model = `models/${this.options.model}`;
     const timeout = AbortSignal.timeout(GEMINI_TIMEOUT_MS);
     return this.fetch(`${GEMINI_API_BASE_URL}/${model}:batchEmbedContents`, {
@@ -164,7 +186,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     });
   }
 
-  private async parse(response: Response, expected: number): Promise<number[][]> {
+  private async parse(response: FetchResponse, expected: number): Promise<number[][]> {
     const parsed = BatchResponseSchema.safeParse(await response.json().catch(() => null));
     const embeddings = parsed.success ? parsed.data.embeddings : [];
     const valid =
