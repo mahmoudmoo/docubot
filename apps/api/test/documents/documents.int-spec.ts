@@ -9,6 +9,7 @@ import { ApiErrorSchema, DocumentListSchema, MAX_DOCUMENT_BYTES } from '@docubot
 
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
+import { IngestionTrigger } from '../../src/ingestion/ingestion.trigger';
 import { CookieJar } from '../auth/cookies';
 import { useTestDatabase } from '../db';
 import { createDocument } from '../factories';
@@ -43,7 +44,11 @@ describe('Documents (integration)', () => {
   const errorCode = (body: unknown) => ApiErrorSchema.parse(body).error.code;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    // Ingestion itself is covered by test/ingestion; here documents must stay as uploaded.
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(IngestionTrigger)
+      .useValue({ kick: jest.fn(), idle: () => Promise.resolve() })
+      .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
     await app.init();
@@ -109,7 +114,9 @@ describe('Documents (integration)', () => {
       expect(pdf?.sizeBytes).toBe(fixture('arabic.pdf').length);
 
       const jobs = await db.prisma.$queryRaw<{ data: { documentId: string } }[]>`
-        SELECT data FROM pgboss.job WHERE name = 'ingest-document'`;
+        SELECT data FROM pgboss.job
+        WHERE name = 'ingest-document' AND data->>'documentId' = ANY(${docs.map((d) => d.id)})`;
+      // Exactly one job per document (the queue schema is shared with other suites).
       expect(jobs.map((job) => job.data.documentId).sort()).toEqual(docs.map((d) => d.id).sort());
     });
 

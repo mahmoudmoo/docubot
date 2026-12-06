@@ -4,9 +4,10 @@ import { MAX_DOCUMENTS_PER_WORKSPACE } from '@docubot/shared';
 
 import { DocumentsService } from './documents.service';
 
+import type { IngestionPublisher } from '../ingestion/ingestion.publisher';
+import type { IngestionTrigger } from '../ingestion/ingestion.trigger';
 import type { DocumentRecord, DocumentsRepository, NewDocument } from './documents.repository';
 import type { ExtractionResult, TextExtractor } from './extraction/text-extractor';
-import type { IngestionPublisher } from './ingestion/ingestion.publisher';
 import type { IncomingFile } from './upload/file-validator';
 
 const CREATED_AT = new Date('2026-12-02T10:00:00.000Z');
@@ -49,12 +50,14 @@ function setup(options: { count?: number; extraction?: ExtractionResult } = {}) 
     extract: jest.fn().mockResolvedValue(options.extraction ?? { ok: true, text: 'text' }),
   };
   const ingestion = { publish: jest.fn().mockResolvedValue(undefined) };
+  const trigger = { kick: jest.fn() };
   const service = new DocumentsService(
     documents as unknown as DocumentsRepository,
     extractor as unknown as TextExtractor,
     ingestion as unknown as IngestionPublisher,
+    trigger as unknown as IngestionTrigger,
   );
-  return { service, documents, extractor, ingestion };
+  return { service, documents, extractor, ingestion, trigger };
 }
 
 async function errorOf(promise: Promise<unknown>): Promise<{ status: number; code: string }> {
@@ -71,7 +74,7 @@ async function errorOf(promise: Promise<unknown>): Promise<{ status: number; cod
 
 describe('DocumentsService.upload', () => {
   it('stores readable files as PROCESSING, de-duplicates names and queues ingestion', async () => {
-    const { service, documents, extractor, ingestion } = setup();
+    const { service, documents, extractor, ingestion, trigger } = setup();
 
     const result = await service.upload('ws-1', [txt('faq.txt'), txt('../notes.md')]);
 
@@ -97,10 +100,13 @@ describe('DocumentsService.upload', () => {
     });
     expect(result[0]).not.toHaveProperty('content');
     expect(ingestion.publish.mock.calls).toEqual([['doc-1'], ['doc-2']]);
+    // Processing starts right away in the background, once for the whole batch.
+    expect(trigger.kick).toHaveBeenCalledTimes(1);
+    expect(trigger.kick).toHaveBeenCalledWith({ waitForRetries: true });
   });
 
   it('stores an unreadable file as FAILED with the reason and does not queue it', async () => {
-    const { service, documents, ingestion } = setup({
+    const { service, documents, ingestion, trigger } = setup({
       extraction: { ok: false, error: 'NO_TEXT_FOUND' },
     });
 
@@ -111,6 +117,7 @@ describe('DocumentsService.upload', () => {
     ]);
     expect(doc).toMatchObject({ status: 'FAILED', error: 'NO_TEXT_FOUND' });
     expect(ingestion.publish).not.toHaveBeenCalled();
+    expect(trigger.kick).not.toHaveBeenCalled();
   });
 
   it('marks a document FAILED when its ingestion job cannot be queued', async () => {
@@ -204,5 +211,27 @@ describe('DocumentsService.list', () => {
       expect.objectContaining({ id: 'd1', createdAt: '2026-12-02T10:00:00.000Z' }),
     ]);
     expect(documents.list).toHaveBeenCalledWith('ws-1', 'READY');
+  });
+
+  it('kicks background ingestion only while a listed document is PROCESSING', async () => {
+    const { service, documents, trigger } = setup();
+    const doc = (status: 'READY' | 'PROCESSING') => ({
+      id: status,
+      name: 'faq.txt',
+      type: 'TXT',
+      status,
+      sizeBytes: 3,
+      chunkCount: 0,
+      error: null,
+      createdAt: CREATED_AT,
+    });
+
+    documents.list.mockResolvedValueOnce([doc('READY')]);
+    await service.list('ws-1', {});
+    expect(trigger.kick).not.toHaveBeenCalled();
+
+    documents.list.mockResolvedValueOnce([doc('READY'), doc('PROCESSING')]);
+    await service.list('ws-1', {});
+    expect(trigger.kick).toHaveBeenCalledWith();
   });
 });

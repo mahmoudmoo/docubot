@@ -1,8 +1,8 @@
 import { EMBEDDING_DIMENSIONS } from '../../src/ai/embedding-provider';
 import { FakeAiProvider } from '../../src/ai/fake-ai.provider';
-import { estimateTokens } from '../../src/database/seed/chunk-text';
 import { VectorRepository } from '../../src/database/vector.repository';
 import { type Document, type PrismaClient } from '../../src/generated/prisma/client';
+import { estimateTokens } from '../../src/ingestion/chunker';
 
 /**
  * A unit vector pointing mostly along `axis`, tilted by `tilt` towards axis+1. Lets tests

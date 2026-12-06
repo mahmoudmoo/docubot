@@ -6,7 +6,7 @@ import { config as loadEnv } from 'dotenv';
 import { pino } from 'pino';
 import { z } from 'zod';
 
-import { createAiProvider } from '../src/ai/ai.providers';
+import { createAiProviders } from '../src/ai/ai.providers';
 import { resolveEnvFiles } from '../src/config/env-files';
 import { AI_PROVIDERS } from '../src/config/env.schema';
 import { createPrismaClient } from '../src/database/prisma-client';
@@ -19,6 +19,8 @@ const SeedEnvSchema = z.object({
   // database would be an open door.
   SEED_OWNER_PASSWORD: z.string().min(12, 'SEED_OWNER_PASSWORD must be at least 12 characters'),
   AI_PROVIDER: z.enum(AI_PROVIDERS).default('fake'),
+  GEMINI_API_KEY: z.string().trim().min(1).optional(),
+  GEMINI_EMBEDDING_MODEL: z.string().trim().min(1).default('gemini-embedding-001'),
 });
 
 async function main(): Promise<void> {
@@ -31,7 +33,7 @@ async function main(): Promise<void> {
     const { created } = await seedDemo({
       prisma,
       vectors: new VectorRepository(prisma),
-      embedder: createAiProvider(env.AI_PROVIDER),
+      embedder: createAiProviders(env).embedding,
       ownerPassword: env.SEED_OWNER_PASSWORD,
     });
     logger.info(created ? 'Demo data seeded' : 'Demo data already present — nothing to do');

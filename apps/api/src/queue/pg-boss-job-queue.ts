@@ -2,13 +2,34 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nes
 
 import { AppConfigService } from '../config/app-config.service';
 
-import type { JobQueue } from './job-queue';
+import type { JobOptions, JobQueue, QueuedJob } from './job-queue';
+
+/** A job as pg-boss `fetch({ includeMetadata: true })` returns it (the fields used here). */
+export interface PgBossJob {
+  id: string;
+  data: unknown;
+  retryCount: number;
+  retryLimit: number;
+}
+
+/** The attempt to settle; pg-boss ignores it if the job was retried in the meantime. */
+interface JobAttempt {
+  id: string;
+  retryCount: number;
+}
 
 /** The slice of pg-boss this adapter uses. */
 export interface PgBossClient {
   start: () => Promise<unknown>;
   createQueue: (name: string) => Promise<void>;
-  send: (name: string, data: object) => Promise<string | null>;
+  send: (name: string, data: object, options?: JobOptions) => Promise<string | null>;
+  fetch: (
+    name: string,
+    options: { batchSize: number; includeMetadata: true },
+  ) => Promise<PgBossJob[]>;
+  complete: (name: string, job: JobAttempt) => Promise<unknown>;
+  fail: (name: string, job: JobAttempt, data: object) => Promise<unknown>;
+  supervise: (name: string) => Promise<void>;
   stop: (options: { graceful: boolean; wait: boolean }) => Promise<void>;
   on: (event: 'error', listener: (error: Error) => void) => unknown;
 }
@@ -19,9 +40,10 @@ export type PgBossFactory = (connectionString: string) => Promise<PgBossClient>;
 export const PG_BOSS_FACTORY = Symbol('PG_BOSS_FACTORY');
 
 /**
- * Publisher-only pg-boss: no supervisor, no cron, a two-connection pool. The API runs as
- * serverless instances that may freeze between requests, so this instance never runs workers or
- * timers; it only inserts jobs. `start()` creates/migrates the `pgboss` schema on first use.
+ * pg-boss without background timers: no supervisor, no cron, no `work()` pollers, a
+ * two-connection pool. The API runs as serverless instances that may freeze between requests, so
+ * jobs are pulled with `fetch()` on demand and maintenance runs through explicit `supervise()`
+ * calls (see IngestionWorker). `start()` creates/migrates the `pgboss` schema on first use.
  */
 export const createPgBoss: PgBossFactory = async (connectionString) => {
   // pg-boss is ESM-only; a dynamic import loads it from this CommonJS module.
@@ -53,19 +75,54 @@ export class PgBossJobQueue implements JobQueue, OnModuleDestroy {
     private readonly factory: PgBossFactory = createPgBoss,
   ) {}
 
-  async send(name: string, data: Record<string, unknown>): Promise<string | null> {
-    const boss = await this.started();
-    if (!this.queues.has(name)) {
-      // Idempotent in pg-boss; done once per instance and queue.
-      await boss.createQueue(name);
-      this.queues.add(name);
-    }
-    return boss.send(name, data);
+  async send(
+    name: string,
+    data: Record<string, unknown>,
+    options?: JobOptions,
+  ): Promise<string | null> {
+    const boss = await this.queue(name);
+    return options ? boss.send(name, data, options) : boss.send(name, data);
+  }
+
+  async fetch<T>(name: string, batchSize: number): Promise<QueuedJob<T>[]> {
+    const boss = await this.queue(name);
+    const jobs = await boss.fetch(name, { batchSize, includeMetadata: true });
+    return jobs.map(({ id, data, retryCount, retryLimit }) => ({
+      id,
+      data: data as T,
+      retryCount,
+      retryLimit,
+    }));
+  }
+
+  async complete(name: string, job: QueuedJob): Promise<void> {
+    const boss = await this.queue(name);
+    await boss.complete(name, { id: job.id, retryCount: job.retryCount });
+  }
+
+  async fail(name: string, job: QueuedJob, reason: Record<string, unknown>): Promise<void> {
+    const boss = await this.queue(name);
+    await boss.fail(name, { id: job.id, retryCount: job.retryCount }, reason);
+  }
+
+  async maintain(name: string): Promise<void> {
+    const boss = await this.queue(name);
+    await boss.supervise(name);
   }
 
   async onModuleDestroy(): Promise<void> {
     const boss = await this.boss?.catch(() => null);
     await boss?.stop({ graceful: false, wait: true });
+  }
+
+  /** The started instance, with `name` created (idempotent in pg-boss; once per instance). */
+  private async queue(name: string): Promise<PgBossClient> {
+    const boss = await this.started();
+    if (!this.queues.has(name)) {
+      await boss.createQueue(name);
+      this.queues.add(name);
+    }
+    return boss;
   }
 
   private started(): Promise<PgBossClient> {
