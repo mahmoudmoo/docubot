@@ -14,6 +14,7 @@ function setup() {
     createText: jest.fn().mockResolvedValue({ id: 't1' }),
     remove: jest.fn().mockResolvedValue(undefined),
     reindex: jest.fn().mockResolvedValue({ id: 'd1' }),
+    reindexAll: jest.fn().mockResolvedValue([{ id: 'd1' }]),
   };
   return {
     service,
@@ -59,5 +60,11 @@ describe('DocumentsController', () => {
     expect(service.remove).toHaveBeenCalledWith('ws-1', 'd1');
     await expect(controller.reindex(principal, 'd1')).resolves.toEqual({ id: 'd1' });
     expect(service.reindex).toHaveBeenCalledWith('ws-1', 'd1');
+  });
+
+  it('re-indexes every ready document of the principal workspace', async () => {
+    const { controller, service } = setup();
+    await expect(controller.reindexAll(principal)).resolves.toEqual([{ id: 'd1' }]);
+    expect(service.reindexAll).toHaveBeenCalledWith('ws-1');
   });
 });

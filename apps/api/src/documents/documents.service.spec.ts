@@ -61,6 +61,7 @@ function setup(options: { count?: number; extraction?: ExtractionResult } = {}) 
     markFailed: jest.fn().mockResolvedValue(undefined),
     delete: jest.fn().mockResolvedValue(true),
     startReindex: jest.fn().mockResolvedValue('started'),
+    startReindexReady: jest.fn().mockResolvedValue([]),
     find: jest.fn().mockResolvedValue(storedRecord()),
   };
   const extractor = {
@@ -391,5 +392,51 @@ describe('DocumentsService.reindex', () => {
     const result = await service.reindex('ws-1', 'doc-9');
     expect(result).toMatchObject({ status: 'FAILED', error: 'ENQUEUE_FAILED' });
     expect(documents.markFailed).toHaveBeenCalledWith('ws-1', ['doc-9'], 'ENQUEUE_FAILED');
+  });
+});
+
+describe('DocumentsService.reindexAll', () => {
+  it('queues every document it moved from READY, newest first, and starts the drain', async () => {
+    const { service, documents, ingestion, trigger } = setup();
+    documents.startReindexReady.mockResolvedValueOnce([
+      storedRecord({ id: 'old', createdAt: new Date('2026-12-01T10:00:00.000Z') }),
+      storedRecord({ id: 'new', createdAt: new Date('2026-12-03T10:00:00.000Z') }),
+    ]);
+
+    const result = await service.reindexAll('ws-1');
+
+    expect(documents.startReindexReady).toHaveBeenCalledWith('ws-1');
+    expect(ingestion.publish.mock.calls).toEqual([['new'], ['old']]);
+    expect(trigger.kick).toHaveBeenCalledWith({ waitForRetries: true });
+    expect(result.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: 'new', status: 'PROCESSING' },
+      { id: 'old', status: 'PROCESSING' },
+    ]);
+    expect(result[0]?.createdAt).toBe('2026-12-03T10:00:00.000Z');
+  });
+
+  it('answers an empty list and queues nothing when no document is READY', async () => {
+    const { service, ingestion, trigger } = setup();
+
+    expect(await service.reindexAll('ws-1')).toEqual([]);
+    expect(ingestion.publish).not.toHaveBeenCalled();
+    expect(trigger.kick).not.toHaveBeenCalled();
+  });
+
+  it('marks a document FAILED when its job cannot be queued, and still queues the rest', async () => {
+    const { service, documents, ingestion } = setup();
+    documents.startReindexReady.mockResolvedValueOnce([
+      storedRecord({ id: 'a' }),
+      storedRecord({ id: 'b' }),
+    ]);
+    ingestion.publish.mockRejectedValueOnce(new Error('queue down'));
+
+    const result = await service.reindexAll('ws-1');
+
+    expect(result.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: 'a', status: 'FAILED' },
+      { id: 'b', status: 'PROCESSING' },
+    ]);
+    expect(documents.markFailed).toHaveBeenCalledWith('ws-1', ['a'], 'ENQUEUE_FAILED');
   });
 });

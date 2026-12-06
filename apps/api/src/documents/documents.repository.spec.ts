@@ -23,6 +23,7 @@ function setup(existingNames: string[] = []) {
     count: jest.fn().mockResolvedValue(3),
     findMany: jest.fn().mockResolvedValue([]),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    updateManyAndReturn: jest.fn().mockResolvedValue([{ id: 'd1' }]),
     deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     findFirst: jest.fn().mockResolvedValue({ id: 'd1' }),
   };
@@ -126,6 +127,17 @@ describe('DocumentsRepository', () => {
 
     document.findFirst.mockResolvedValueOnce(null);
     await expect(repository.startReindex('ws-1', 'x')).resolves.toBe('missing');
+  });
+
+  it('startReindexReady: flips only the READY documents of the workspace, never content', async () => {
+    const { document, repository } = setup();
+    await expect(repository.startReindexReady('ws-1')).resolves.toEqual([{ id: 'd1' }]);
+    const [args] = document.updateManyAndReturn.mock.calls[0] as [Record<string, unknown>];
+    expect(args).toMatchObject({
+      where: { workspaceId: 'ws-1', status: 'READY' },
+      data: { status: 'PROCESSING', error: null },
+    });
+    expect(args.select).not.toHaveProperty('content');
   });
 
   it('find: is scoped to the workspace', async () => {
