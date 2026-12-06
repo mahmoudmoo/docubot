@@ -1,24 +1,30 @@
 /**
- * Splits extracted document text into overlapping retrieval chunks.
+ * Splits extracted document text into small, topic-focused retrieval chunks.
  *
- * Sizes (tuning notes in docs/ARCHITECTURE.md → Ingestion):
- * - ~800 tokens per chunk: big enough to hold a whole answer (a price list section, a policy
- *   paragraph) with its context, small enough that one chunk is about one topic, so retrieval
- *   stays precise and a prompt can carry several chunks.
- * - ~120 tokens (15 %) of overlap: a sentence cut at a chunk border is still whole in one of
- *   the two chunks, without storing much duplicate text.
- * Tokens are approximated as 4 characters; Arabic text uses more tokens per character, so its
- * chunks are somewhat larger in tokens, still well inside the embedding model's input limit.
+ * Why small and focused (DOC-27): an embedding is the average meaning of its whole text, so a
+ * chunk that mixes opening hours, prices and booking — in English and Arabic — matches each of
+ * those questions only weakly. Real `gemini-embedding-001` scored such a chunk ≈ 0.62 for a
+ * question it literally answers. One chunk per topic and per language keeps scores high.
+ *
+ * Sizes (tuning notes in docs/ARCHITECTURE.md → Chunking):
+ * - ≤ ~250 tokens (1 000 characters) per chunk: a whole price-list section or policy paragraph,
+ *   but rarely two topics.
+ * - ~38 tokens (150 characters, 15 %) of overlap, only when one topic is longer than a chunk, so
+ *   a sentence cut at the border is still whole in one of the two chunks.
+ * Tokens are approximated as 4 characters; Arabic uses more tokens per character, still far
+ * inside the embedding model's input limit.
  */
 
 /** Rough characters per token. Only used for sizing and display, never for billing. */
 export const CHARS_PER_TOKEN = 4;
-/** Target chunk size: ~800 tokens. */
-export const DEFAULT_MAX_CHUNK_CHARS = 800 * CHARS_PER_TOKEN;
-/** Overlap carried from the end of one chunk to the start of the next: ~120 tokens. */
-export const DEFAULT_OVERLAP_CHARS = 120 * CHARS_PER_TOKEN;
-/** Chunks shorter than this are noise (a stray line, a page number) and are dropped. */
+/** Target chunk size: ~250 tokens. */
+export const DEFAULT_MAX_CHUNK_CHARS = 1000;
+/** Overlap carried from the end of one chunk to the start of the next (same topic only). */
+export const DEFAULT_OVERLAP_CHARS = 150;
+/** One-line fragments shorter than this join a neighbour of the same script, or are dropped. */
 export const MIN_CHUNK_CHARS = 40;
+/** Longest line still treated as a plain-text heading ("Opening hours", "مواعيد العمل"). */
+export const MAX_TITLE_CHARS = 60;
 
 export interface Chunk {
   /** Position in the document, from 0, without gaps. */
@@ -29,7 +35,7 @@ export interface Chunk {
 }
 
 export interface ChunkOptions {
-  /** Treat the text as Markdown: split on headings and prefix chunks with their heading. */
+  /** Treat the text as Markdown: split on `#` headings and prefix chunks with their heading. */
   markdown?: boolean;
   maxChars?: number;
   overlapChars?: number;
@@ -52,14 +58,57 @@ interface Section {
   body: string;
 }
 
+/** The writing system of a text: Arabic, Latin, or neither (numbers, symbols). */
+type Script = 'ar' | 'latin' | null;
+
+/** Consecutive text about one topic in one script; never packed together with another. */
+interface Topic {
+  script: Script;
+  text: string;
+  /** Only a heading so far: the next text of the same script belongs to it. */
+  headingOnly: boolean;
+}
+
 const PARAGRAPH_BREAK = /\n\s*\n/;
 /** After Latin/Arabic sentence punctuation (. ! ? ؟ ۔ ،) followed by space, or at a line break. */
 const SENTENCE_BREAK = /(?<=[.!?؟۔،])\s+|\n+/u;
 const WORD_BREAK = /\s+/;
 const MARKDOWN_HEADING = /^#{1,6}\s+\S/;
+const ARABIC_LETTER = /\p{Script=Arabic}/gu;
+const LATIN_LETTER = /\p{Script=Latin}/gu;
+/** Bullets and numbered items are content, not headings. */
+const LIST_ITEM = /^([-*•–]|\d+[.)])\s/u;
+/** Sentences end with punctuation; headings do not (a trailing colon is fine: "Prices:"). */
+const SENTENCE_END = /[.!?؟۔,،;؛]$/u;
 
 function nonEmpty(parts: string[]): string[] {
   return parts.map((part) => part.trim()).filter((part) => part.length > 0);
+}
+
+/** The script most letters of `text` are written in. */
+function scriptOf(text: string): Script {
+  const arabic = text.match(ARABIC_LETTER)?.length ?? 0;
+  const latin = text.match(LATIN_LETTER)?.length ?? 0;
+  if (arabic === 0 && latin === 0) {
+    return null;
+  }
+  return arabic >= latin ? 'ar' : 'latin';
+}
+
+/**
+ * Whether a line looks like a plain-text heading: short, a few words, no sentence punctuation,
+ * not a list item. A false positive only starts a new chunk early, so the test stays simple.
+ */
+export function isTitleLine(line: string): boolean {
+  const text = line.trim();
+  return (
+    text.length >= 2 &&
+    text.length <= MAX_TITLE_CHARS &&
+    text.split(/\s+/).length <= 8 &&
+    /\p{L}/u.test(text) &&
+    !SENTENCE_END.test(text) &&
+    !LIST_ITEM.test(text)
+  );
 }
 
 /**
@@ -130,6 +179,7 @@ function pack(pieces: Piece[], maxChars: number, overlapChars: number): string[]
   return chunks;
 }
 
+/** Markdown sections by `#` heading; plain text is one section (its headings are guessed later). */
 function sections(text: string, markdown: boolean): Section[] {
   if (!markdown) {
     return [{ heading: null, body: text }];
@@ -157,11 +207,79 @@ function sections(text: string, markdown: boolean): Section[] {
   return result;
 }
 
+/** Consecutive lines of a paragraph grouped by script; script-less lines join their neighbours. */
+function scriptRuns(paragraph: string): { script: Script; lines: string[] }[] {
+  const runs: { script: Script; lines: string[] }[] = [];
+  for (const line of paragraph.split('\n')) {
+    const script = scriptOf(line);
+    const last = runs.at(-1);
+    if (last && (script === null || last.script === null || last.script === script)) {
+      last.lines.push(line);
+      last.script ??= script;
+    } else {
+      runs.push({ script, lines: [line] });
+    }
+  }
+  return runs;
+}
+
 /**
- * Splits `text` into overlapping chunks (see the module comment for the sizes).
+ * Groups the paragraphs of a section body into topics. A new topic starts at a paragraph that
+ * opens with a heading line, and wherever the script changes (an English section is never
+ * packed with its Arabic translation, even inside one paragraph). A heading on its own
+ * paragraph joins the paragraph after it. Fragments under `minChars` join the previous topic of
+ * the same script rather than become a chunk of their own.
+ */
+function topics(body: string, minChars: number): string[] {
+  const result: Topic[] = [];
+  for (const paragraph of nonEmpty(body.split(PARAGRAPH_BREAK))) {
+    const titled = isTitleLine(paragraph.split('\n')[0] ?? '');
+    for (const [i, run] of scriptRuns(paragraph).entries()) {
+      const text = run.lines.join('\n').trim();
+      const last = result.at(-1);
+      const sameScript =
+        last !== undefined &&
+        (last.script === run.script || last.script === null || run.script === null);
+      const headingOnly = i === 0 && titled && run.lines.length === 1;
+      // Runs after the first differ in script from the run before them, so they never continue.
+      const continues =
+        last !== undefined && i === 0 && sameScript && (last.headingOnly || !titled);
+      if (continues) {
+        last.text = `${last.text}\n\n${text}`;
+        last.script ??= run.script;
+        // A heading takes the one paragraph after it, even a short one without a full stop
+        // ("Opening hours" / "Saturday to Thursday 10 AM – 10 PM"); the next title starts anew.
+        last.headingOnly = false;
+      } else {
+        result.push({ script: run.script, text, headingOnly });
+      }
+    }
+  }
+  // A tiny trailing fragment joins the topic before it when both share a script.
+  const merged: Topic[] = [];
+  for (const topic of result) {
+    const previous = merged.at(-1);
+    if (
+      previous &&
+      topic.text.length < minChars &&
+      (previous.script === topic.script || topic.script === null)
+    ) {
+      previous.text = `${previous.text}\n\n${topic.text}`;
+    } else {
+      merged.push(topic);
+    }
+  }
+  return merged.map((topic) => topic.text);
+}
+
+/**
+ * Splits `text` into topic-focused chunks (see the module comment for the sizes).
  *
- * With `markdown`, every heading starts a new chunk and each chunk is prefixed with its nearest
- * heading, so a chunk cut from the middle of a section still says what it is about.
+ * Every heading (Markdown `#`, or a short title line opening a paragraph in plain text) and
+ * every change between Arabic and Latin script starts a new chunk; a topic longer than a chunk
+ * is split at paragraph, sentence and word borders with overlap. With `markdown`, each chunk is
+ * also prefixed with its nearest heading, so a chunk cut from the middle of a section still
+ * says what it is about.
  */
 export function chunkText(text: string, options: ChunkOptions = {}): Chunk[] {
   const maxChars = options.maxChars ?? DEFAULT_MAX_CHUNK_CHARS;
@@ -176,13 +294,18 @@ export function chunkText(text: string, options: ChunkOptions = {}): Chunk[] {
     }
     const prefix = heading === null ? '' : `${heading}\n\n`;
     const room = Math.max(1, maxChars - prefix.length);
-    for (const content of pack(split(body, room), room, overlapChars)) {
-      contents.push(`${prefix}${content}`);
+    for (const topic of topics(body, minChars)) {
+      for (const content of pack(split(topic, room), room, overlapChars)) {
+        contents.push(`${prefix}${content}`);
+      }
     }
   }
 
-  // A tiny document is still worth one chunk; tiny fragments of a bigger one are noise.
+  // A tiny document is still worth one chunk. In a bigger one, a lone short line ("Page 2") is
+  // noise, but a short heading with its text ("Location\nNasr City") is a real answer.
   const kept =
-    contents.length <= 1 ? contents : contents.filter((content) => content.length >= minChars);
+    contents.length <= 1
+      ? contents
+      : contents.filter((content) => content.length >= minChars || content.includes('\n'));
   return kept.map((content, index) => ({ index, content, tokenCount: estimateTokens(content) }));
 }

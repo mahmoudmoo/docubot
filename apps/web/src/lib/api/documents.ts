@@ -49,3 +49,9 @@ export async function reindexDocument(api: ApiClient, id: string): Promise<Docum
   });
   return DocumentSchema.parse(body);
 }
+
+/** Processes every `READY` source again; answers the documents now `PROCESSING`. */
+export async function reindexAllDocuments(api: ApiClient): Promise<Document[]> {
+  const body = await api.request('/documents/reindex', { method: 'POST' });
+  return DocumentListSchema.parse(body);
+}

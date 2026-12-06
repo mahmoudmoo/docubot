@@ -3,9 +3,9 @@
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utils';
-import { type ChatDebugEvent, detectLanguage } from '@docubot/shared';
+import { type ChatDebugEvent, DEFAULT_SIMILARITY_THRESHOLD, detectLanguage } from '@docubot/shared';
 
-/** Similarity scores are shown with two decimals, like the threshold (0.70). */
+/** Similarity scores are shown with two decimals, like the threshold (0.60). */
 export const formatScore = (score: number) => score.toFixed(2);
 
 export interface RetrievalPanelProps {
@@ -22,7 +22,8 @@ export interface RetrievalPanelProps {
  */
 export function RetrievalPanel({ retrieval, className }: RetrievalPanelProps) {
   const t = useTranslations('playground.retrieval');
-  const threshold = formatScore(retrieval?.threshold ?? 0.7);
+  // Before the first question the bot's own threshold is not known yet: show the default.
+  const threshold = formatScore(retrieval?.threshold ?? DEFAULT_SIMILARITY_THRESHOLD);
   const best = retrieval?.chunks[0]?.score;
   const belowThreshold = retrieval !== null && (best === undefined || best < retrieval.threshold);
 

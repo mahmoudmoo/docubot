@@ -57,7 +57,8 @@ async function prepareDocuments(embedder: EmbeddingProvider): Promise<PreparedDo
       // Fixture names are compile-time constants from demo-data.ts, not user input.
       // eslint-disable-next-line security/detect-non-literal-fs-filename
       const content = await readFile(join(FIXTURES_DIR, document.fixture), 'utf8');
-      const pieces = chunkText(content);
+      // Same rules as the ingestion worker, so the demo retrieves like an uploaded copy would.
+      const pieces = chunkText(content, { markdown: document.type === 'MD' });
       const embeddings = await embedder.embed(pieces.map((piece) => piece.content));
       const chunks = pieces.map((piece, i) => ({ ...piece, embedding: embeddings.at(i) ?? [] }));
       return { ...document, content, chunks };

@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import Page from '@/app/[locale]/(app)/knowledge-base/page';
+import { apiUrl } from '@/test/msw/auth-handlers';
 import { documentsHandlers, fakeDocumentsApi, makeDocument } from '@/test/msw/documents-handlers';
 import { server } from '@/test/msw/server';
 import { renderWithIntl } from '@/test/render';
@@ -209,11 +211,11 @@ describe('Re-index', () => {
     renderWithIntl(<Page />, 'en', { toasts: true });
     await screen.findByText('Ready');
 
-    await userEvent.click(screen.getByRole('button', { name: /^Re-index/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Re-index .*faq.txt/ }));
 
     expect(await screen.findByText('Processing')).toBeInTheDocument();
     expect(api.reindexed).toEqual(['d1']);
-    expect(screen.getByRole('button', { name: /^Re-index/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Re-index .*faq.txt/ })).toBeDisabled();
   });
 
   it('restores the previous status and explains when the API answers 409', async () => {
@@ -224,7 +226,7 @@ describe('Re-index', () => {
     renderWithIntl(<Page />, 'en', { toasts: true });
     await screen.findByText('Ready');
 
-    await userEvent.click(screen.getByRole('button', { name: /^Re-index/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Re-index .*faq.txt/ }));
 
     expect(await screen.findByText(/faq\.txt.* is already being processed\./)).toBeInTheDocument();
     expect(screen.getByText('Ready')).toBeInTheDocument();
@@ -238,11 +240,111 @@ describe('Re-index', () => {
     renderWithIntl(<Page />, 'en', { toasts: true });
     await screen.findByText('Ready');
 
-    await userEvent.click(screen.getByRole('button', { name: /^Re-index/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Re-index .*faq.txt/ }));
 
     expect(
       await screen.findByText(/Could not re-index .*faq\.txt.* Please try again\./),
     ).toBeInTheDocument();
     expect(screen.getByText('Ready')).toBeInTheDocument();
+  });
+});
+
+describe('Re-index all', () => {
+  const failed = makeDocument({ id: 'd3', name: 'old.txt', status: 'FAILED', error: 'TIMEOUT' });
+
+  it('asks first, then re-indexes every ready source and leaves the others alone', async () => {
+    const api = fakeDocumentsApi([faq, prices, failed]);
+    server.use(...api.handlers);
+    renderWithIntl(<Page />, 'en', { toasts: true });
+    await screen.findByText('faq.txt');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Re-index all' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Every ready source (2) will be processed again');
+    expect(api.reindexAllCalls).toBe(0);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Re-index all' }));
+
+    expect(
+      await screen.findByText(
+        'Re-indexing started. Each source shows Ready again when it is done.',
+      ),
+    ).toBeInTheDocument();
+    expect(api.reindexAllCalls).toBe(1);
+    await waitFor(() => {
+      expect(screen.getAllByText('Processing')).toHaveLength(2);
+    });
+    expect(screen.getByText('Failed')).toBeInTheDocument();
+    // Nothing is READY any more, so the header action is gone.
+    expect(screen.queryByRole('button', { name: 'Re-index all' })).not.toBeInTheDocument();
+  });
+
+  it('cancelling calls nothing', async () => {
+    const api = fakeDocumentsApi([faq]);
+    server.use(...api.handlers);
+    renderWithIntl(<Page />, 'en', { toasts: true });
+    await screen.findByText('faq.txt');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Re-index all' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    );
+
+    expect(api.reindexAllCalls).toBe(0);
+    expect(screen.getByText('Ready')).toBeInTheDocument();
+  });
+
+  it('is hidden while no source is ready', async () => {
+    server.use(...fakeDocumentsApi([failed]).handlers);
+    renderWithIntl(<Page />, 'en', { toasts: true });
+    await screen.findByText('old.txt');
+
+    expect(screen.queryByRole('button', { name: 'Re-index all' })).not.toBeInTheDocument();
+  });
+
+  it('says so when the API found nothing ready any more', async () => {
+    server.use(
+      http.post(apiUrl('/documents/reindex'), () => HttpResponse.json([], { status: 202 })),
+      ...fakeDocumentsApi([faq]).handlers,
+    );
+    renderWithIntl(<Page />, 'en', { toasts: true });
+    await screen.findByText('faq.txt');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Re-index all' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Re-index all' }),
+    );
+
+    expect(await screen.findByText('No ready sources to re-index.')).toBeInTheDocument();
+  });
+
+  it('restores the statuses and shows an error when the API fails', async () => {
+    server.use(documentsHandlers.reindexAllError(), ...fakeDocumentsApi([faq]).handlers);
+    renderWithIntl(<Page />, 'en', { toasts: true });
+    await screen.findByText('faq.txt');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Re-index all' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Re-index all' }),
+    );
+
+    expect(
+      await screen.findByText('Could not start re-indexing. Please try again.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
+  });
+
+  it('works in Arabic', async () => {
+    const api = fakeDocumentsApi([faq]);
+    server.use(...api.handlers);
+    renderWithIntl(<Page />, 'ar', { toasts: true });
+    await screen.findByText('faq.txt');
+
+    await userEvent.click(screen.getByRole('button', { name: 'إعادة فهرسة الكل' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('ستتم معالجة كل المصادر الجاهزة (1) من جديد');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'إعادة فهرسة الكل' }));
+
+    expect(await screen.findByText(/بدأت إعادة الفهرسة/)).toBeInTheDocument();
+    expect(api.reindexAllCalls).toBe(1);
   });
 });

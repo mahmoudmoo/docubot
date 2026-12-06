@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 
 import { useToast } from '@/components/ui/toast';
 import { ApiRequestError } from '@/lib/api/client';
-import { deleteDocument, reindexDocument } from '@/lib/api/documents';
+import { deleteDocument, reindexAllDocuments, reindexDocument } from '@/lib/api/documents';
 import { useApiClient } from '@/lib/api/use-api-client';
 import type { Document } from '@docubot/shared';
 
@@ -17,8 +17,9 @@ interface Snapshot {
 }
 
 /**
- * Row actions of the documents table. Both update the cached list first, so the table reacts at
- * once, and put the previous list back (with an error toast) when the API refuses.
+ * Document actions: delete and re-index a row, or re-index every ready source. Each updates the
+ * cached list first, so the table reacts at once, and puts the previous list back (with an error
+ * toast) when the API refuses.
  */
 export function useDocumentActions() {
   const t = useTranslations('kb.actions');
@@ -70,5 +71,27 @@ export function useDocumentActions() {
     onSettled: refresh,
   });
 
-  return { remove, reindex };
+  // Every ready source at once, e.g. after the chunking rules changed (DOC-27). The variable is
+  // what the owner saw as ready; the server decides what is actually queued.
+  const reindexAll = useMutation<Document[], Error, readonly Document[], Snapshot>({
+    mutationFn: () => reindexAllDocuments(api),
+    onMutate: (ready) => {
+      const ids = new Set(ready.map(({ id }) => id));
+      return change((current) =>
+        current.map((item) =>
+          ids.has(item.id) ? { ...item, status: 'PROCESSING', error: null } : item,
+        ),
+      );
+    },
+    onSuccess: (queued) => {
+      toast.show(t(queued.length > 0 ? 'reindexAllStarted' : 'nothingToReindex'));
+    },
+    onError: (_error, _variables, snapshot) => {
+      rollback(snapshot);
+      toast.show(t('reindexAllFailed'), 'error');
+    },
+    onSettled: refresh,
+  });
+
+  return { remove, reindex, reindexAll };
 }

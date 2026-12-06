@@ -74,7 +74,7 @@ erDiagram
         string color "#RRGGBB (CHECK)"
         string[] suggestedQuestions
         string[] allowedDomains
-        float similarityThreshold "default 0.7, 0-1 (CHECK)"
+        float similarityThreshold "default 0.6, 0-1 (CHECK)"
     }
     Conversation {
         string id PK
@@ -159,7 +159,7 @@ sequenceDiagram
     loop until no job is due or the time budget is spent
         API->>PG: maintain (expire jobs of dead invocations), fetch ≤ 2 jobs (SKIP LOCKED)
         API->>PG: load Document by id (skip unless PROCESSING)
-        API->>API: chunk text (~800 tokens, ~120 overlap)
+        API->>API: chunk text (topics and languages apart, ≤ ~250 tokens, 15 % overlap)
         API->>Gemini: batchEmbedContents (≤ 100 texts, RETRIEVAL_DOCUMENT, 768 dims)
         alt success
             Gemini-->>API: vectors
@@ -206,20 +206,39 @@ the drain itself.
 
 ### Chunking
 
-`chunker.ts` splits recursively: paragraphs → sentences (`. ! ? ؟ ۔ ،` and line breaks) → words, then
-packs pieces greedily into chunks of at most **3 200 characters (~800 tokens)**, each starting with the
-last **~480 characters (~120 tokens)** of the previous chunk, cut at a word boundary. Words are never split
-(only a single "word" longer than a whole chunk is). Fragments under 40 characters are dropped unless they
-are the whole document. Markdown documents start a new chunk at every heading and prefix each chunk with
-its nearest heading.
+`chunker.ts` makes **small, topic-focused chunks** (DOC-27). An embedding is the average meaning of its
+whole text, so one chunk holding opening hours, prices and booking in English _and_ Arabic matches each of
+those questions only weakly: real `gemini-embedding-001` scored such a chunk ≈ 0.62 for a question it
+literally answers. The rules, in order:
 
-Why these sizes: ~800 tokens holds a whole answer with its context (a price-list section, a policy
-paragraph) while keeping each chunk about one topic; the 15 % overlap keeps a sentence that straddles a
-border whole in at least one chunk. **Tuning:** change `DEFAULT_MAX_CHUNK_CHARS` /
-`DEFAULT_OVERLAP_CHARS` in `chunker.ts` (smaller chunks → more precise citations but less context per
-hit; more overlap → fewer cut sentences but more duplicate vectors), then re-index documents (DOC-12).
-Tokens are estimated as 4 characters; Arabic uses more tokens per character, still far below the
-embedding model's input limit.
+1. **Topics.** A new chunk starts at every heading — Markdown `#` lines (for `MD` documents), or in any
+   document a short title line opening a paragraph ("Opening hours", "Prices:", "مواعيد العمل": ≤ 60
+   characters, ≤ 8 words, no sentence punctuation, not a list item). A heading alone on its paragraph is
+   joined to the paragraph after it. Paragraphs without a heading keep packing into the current topic.
+2. **Languages.** Lines are grouped by script (Arabic vs Latin; lines with neither, e.g. a phone number,
+   join their neighbours). A change of script always starts a new chunk, even inside one paragraph, so an
+   English section is never stored with its Arabic translation.
+3. **Size.** A topic longer than **1 000 characters (~250 tokens)** is split recursively — paragraphs →
+   sentences (`. ! ? ؟ ۔ ،` and line breaks) → words — and packed greedily, each chunk starting with the
+   last **~150 characters** of the previous one (15 % overlap, cut at a word boundary). Words are never
+   split (only a single "word" longer than a whole chunk is). Markdown chunks are prefixed with their
+   nearest heading.
+4. **Fragments.** A topic under 40 characters joins the topic before it when both share a script; a lone
+   line under 40 characters that cannot ("Page 2") is dropped, unless it is the whole document.
+
+The owner's ≈ 900-character clinic file (hours, location, prices, booking in English, then in Arabic) used
+to be one chunk; it is now eight. **Tuning:** `DEFAULT_MAX_CHUNK_CHARS` / `DEFAULT_OVERLAP_CHARS` /
+`MAX_TITLE_CHARS` in `chunker.ts` (smaller chunks → more precise matches but less context per hit; the
+prompt carries the top 5). Tokens are estimated as 4 characters; Arabic uses more tokens per character,
+still far below the embedding model's input limit.
+
+**Re-indexing after a chunker change.** Existing documents keep their old chunks until they are processed
+again. Per document: **Re-index** in the Knowledge base table (`POST /documents/:id/reindex`). All at once:
+**Re-index all** in the Knowledge base header (`POST /documents/reindex`, 202 with the documents queued) —
+it moves every `READY` document of the caller's workspace to `PROCESSING` in one statement and queues
+them; `FAILED` ones are left for a manual retry. The old chunks keep answering until each document's new
+chunks replace them in one transaction. There is no cross-tenant admin script on purpose: every owner
+re-indexes their own workspace through the authenticated API.
 
 ### Embeddings and failures
 
@@ -260,7 +279,7 @@ sequenceDiagram
     API->>Gemini: embedContent(question, RETRIEVAL_QUERY) — 15 s budget
     API->>PG: top-5 chunks WHERE workspaceId = caller's (cosine), document names
     API-->>Client: event: debug {threshold, chunks[]} (Playground only)
-    alt best score < bot.similarityThreshold (default 0.70)
+    alt best score < bot.similarityThreshold (default 0.60)
         Note over API: no LLM call
         API-->>Client: event: token {localized fallback}
     else
@@ -298,6 +317,46 @@ sequenceDiagram
    `Conversation` (status `UNANSWERED` once any answer falls back).
 8. **Observe** — one log line per answer: workspaceId, conversationId, language, topScore, fallback, llmCalled, ttftMs,
    latencyMs, input/output tokens, provider. Question and answer text are never logged.
+
+### Similarity threshold (calibration)
+
+`Bot.similarityThreshold` (per bot, `0–1`, CHECK constraint) defaults to **0.60** since DOC-27; it was
+0.70, which had been tuned against the fake provider. The migration `bot_similarity_threshold_0_6` changes
+the column default and moves every bot still on the untouched 0.70 to 0.60 (no API has ever written the
+column, so 0.70 always meant "the old default"). The column stays `NOT NULL`, so an Instant Rollback to the
+previous API keeps working. There is deliberately no env override: one value per bot, settable later in
+Settings; until then an owner can change it in the Neon SQL editor
+(`UPDATE "Bot" SET "similarityThreshold" = 0.55 WHERE "workspaceId" = '…';`).
+
+Why 0.60, from the evidence available without running real AI in tests:
+
+- **Production (owner, 2026-12-06):** with the whole ≈ 900-character file in one chunk, in-scope questions
+  scored ≈ 0.62, sometimes just over 0.70 depending on punctuation ("الكشف بكام" vs "الكشف بكام ؟").
+  Even that worst case — the diluted mixed-topic chunk — clears 0.60.
+- **Topic-focused chunks raise in-scope scores**, because the chunk embedding no longer averages four
+  topics and two languages; asymmetric `RETRIEVAL_QUERY` / `RETRIEVAL_DOCUMENT` embeddings of a question
+  and the passage that answers it typically land ≈ 0.65–0.80 with `gemini-embedding-001`.
+- **Its scores are compressed upward:** unrelated text rarely scores near 0, and a same-domain off-topic
+  question ("بتعملوا زراعة شعر؟" against a dental clinic) can reach ≈ 0.50–0.60. 0.60 keeps those out in
+  the common case.
+- **Second gate:** when an off-topic question still passes the threshold, the model receives only the
+  delimited context and must reply `[[NO_ANSWER]]` when it does not contain the answer; the engine turns
+  that into the same fallback (no invented answer, no citation). A slightly low threshold costs one model
+  call; a too-high one hides real answers, which is the bug DOC-27 fixed.
+
+**Measuring it with real embeddings** (manual, never in CI — tests always use `FakeAiProvider`):
+
+```sh
+GEMINI_API_KEY=… pnpm eval:retrieval --threshold 0.6
+```
+
+`scripts/eval-retrieval.mjs` chunks the owner-style clinic file and the five demo-clinic fixtures with the
+production chunker, embeds them like `GeminiEmbeddingProvider` does (768 dims, normalised), and prints for
+12 in-scope (6 EN, 6 AR) and 6 out-of-scope questions the best score and chunk, the min / median / max per
+group, how many each side the threshold gets right, and the separating range. It also shows the
+"whole file as one chunk" baseline (the pre-DOC-27 result for short files). It reads the key from the
+environment only and sends it only in the `x-goog-api-key` header. If its separating range moves away from
+0.60, change the default in a migration and record the numbers here.
 
 Worst case per request: 15 s embedding + 30 s generation, far below the 300 s function limit. Nothing is kept in
 memory between requests (history, numbering and status live in Postgres). A 15 s heartbeat comment (`: ping`) keeps

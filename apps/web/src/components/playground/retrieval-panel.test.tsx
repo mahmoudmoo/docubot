@@ -31,7 +31,7 @@ describe('RetrievalPanel', () => {
     expect(screen.getByRole('heading', { name: 'Retrieval details' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Chunks found for the last question. Below 0.70 similarity the bot says it doesn't know.",
+        "Chunks found for the last question. Below 0.60 similarity the bot says it doesn't know.",
       ),
     ).toBeInTheDocument();
     expect(

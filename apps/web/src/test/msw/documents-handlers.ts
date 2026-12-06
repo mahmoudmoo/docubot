@@ -31,6 +31,8 @@ export interface FakeDocumentsApi {
   /** Ids received by `DELETE /documents/:id` and `POST /documents/:id/reindex`. */
   deleted: string[];
   reindexed: string[];
+  /** Number of `POST /documents/reindex` (all ready sources) calls answered. */
+  reindexAllCalls: number;
 }
 
 /**
@@ -46,6 +48,7 @@ export function fakeDocumentsApi(initial: Document[] = []): FakeDocumentsApi {
     texts: [],
     deleted: [],
     reindexed: [],
+    reindexAllCalls: 0,
   };
   api.handlers = [
     http.get(apiUrl('/documents'), () => {
@@ -88,6 +91,14 @@ export function fakeDocumentsApi(initial: Document[] = []): FakeDocumentsApi {
       api.documents = api.documents.filter(({ id }) => id !== params.id);
       return new HttpResponse(null, { status: 204 });
     }),
+    http.post(apiUrl('/documents/reindex'), () => {
+      api.reindexAllCalls += 1;
+      const queued = api.documents
+        .filter(({ status }) => status === 'READY')
+        .map((doc) => ({ ...doc, status: 'PROCESSING' as const, error: null }));
+      api.documents = api.documents.map((doc) => queued.find(({ id }) => id === doc.id) ?? doc);
+      return HttpResponse.json(queued, { status: 202 });
+    }),
     http.post(apiUrl('/documents/:id/reindex'), ({ params }) => {
       api.reindexed.push(String(params.id));
       const found = api.documents.find(({ id }) => id === params.id);
@@ -107,6 +118,8 @@ export const documentsHandlers = {
     http.delete(apiUrl('/documents/:id'), () => apiError(status, code)),
   reindexError: (status = 409, code = 'CONFLICT') =>
     http.post(apiUrl('/documents/:id/reindex'), () => apiError(status, code)),
+  reindexAllError: (status = 500, code = 'INTERNAL_ERROR') =>
+    http.post(apiUrl('/documents/reindex'), () => apiError(status, code)),
   uploadError: (status: number, code: string) =>
     http.post(apiUrl('/documents'), () => apiError(status, code)),
 };

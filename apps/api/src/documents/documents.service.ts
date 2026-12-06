@@ -200,6 +200,21 @@ export class DocumentsService {
   }
 
   /**
+   * Re-indexes every `READY` document of the workspace at once — the way to move a whole
+   * knowledge base to new chunking rules (DOC-27). The old chunks keep answering until each
+   * document's new ones replace them.
+   *
+   * @returns the documents queued again (empty when none was `READY`), newest first.
+   */
+  async reindexAll(workspaceId: string): Promise<Document[]> {
+    const started = await this.documents.startReindexReady(workspaceId);
+    started.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const queued = await this.queueIngestion(workspaceId, started);
+    this.logger.log({ workspaceId, count: queued.length }, 'Re-indexing all ready documents');
+    return queued.map(toDocument);
+  }
+
+  /**
    * Queues every `PROCESSING` document. A document whose job cannot be queued is marked
    * `FAILED` (`ENQUEUE_FAILED`) rather than left `PROCESSING` forever with nothing to finish it.
    */

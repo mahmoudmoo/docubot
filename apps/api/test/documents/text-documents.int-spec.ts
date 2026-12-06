@@ -5,7 +5,12 @@ import { type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
-import { ApiErrorSchema, DocumentSchema, MAX_DOCUMENTS_PER_WORKSPACE } from '@docubot/shared';
+import {
+  ApiErrorSchema,
+  DocumentListSchema,
+  DocumentSchema,
+  MAX_DOCUMENTS_PER_WORKSPACE,
+} from '@docubot/shared';
 
 import { EMBEDDING_PROVIDER } from '../../src/ai/ai.providers';
 import { type EmbeddingProvider } from '../../src/ai/embedding-provider';
@@ -252,6 +257,68 @@ describe('Text/FAQ entries, delete and re-index (integration, fake AI)', () => {
       expect((await db.prisma.document.findUniqueOrThrow({ where: { id: doc.id } })).status).toBe(
         'READY',
       );
+    });
+  });
+
+  describe('POST /documents/reindex (all ready documents)', () => {
+    it('re-indexes only the READY documents of the own workspace, with fresh chunks', async () => {
+      const owner = await signup('bulk@clinic.example');
+      const other = await signup('bulk-other@clinic.example');
+      const ready = await addFaq(owner.jar);
+      const otherReady = await addFaq(other.jar);
+      await trigger.idle();
+      const failed = await createDocument(db.prisma, owner.workspaceId, { status: 'FAILED' });
+      const oldChunks = await db.prisma.chunk.findMany({
+        where: { documentId: ready.id },
+        select: { id: true },
+      });
+      const otherChunks = await db.prisma.chunk.findMany({
+        where: { documentId: otherReady.id },
+        select: { id: true },
+      });
+
+      const res = await call('post', '/documents/reindex', owner.jar).expect(202);
+      expect(DocumentListSchema.parse(res.body)).toEqual([
+        expect.objectContaining({ id: ready.id, status: 'PROCESSING' }),
+      ]);
+      await trigger.idle();
+
+      expect(await db.prisma.document.findUniqueOrThrow({ where: { id: ready.id } })).toMatchObject(
+        { status: 'READY', error: null },
+      );
+      const newChunks = await db.prisma.chunk.findMany({
+        where: { documentId: ready.id },
+        select: { id: true },
+      });
+      expect(newChunks.length).toBeGreaterThan(0);
+      expect(newChunks.some(({ id }) => oldChunks.some((old) => old.id === id))).toBe(false);
+      expect((await retrieve(owner.workspaceId, QUESTION)).length).toBeGreaterThan(0);
+      // Tenant isolation: the other workspace's chunks were not touched.
+      expect(
+        await db.prisma.chunk.findMany({
+          where: { documentId: otherReady.id },
+          select: { id: true },
+        }),
+      ).toEqual(otherChunks);
+      expect(
+        (await db.prisma.document.findUniqueOrThrow({ where: { id: failed.id } })).status,
+      ).toBe('FAILED');
+    });
+
+    it('answers 202 with an empty list when nothing is READY', async () => {
+      const { jar } = await signup('bulk-empty@clinic.example');
+      const res = await call('post', '/documents/reindex', jar).expect(202);
+      expect(res.body).toEqual([]);
+    });
+
+    it('requires a session (401) and a same-site origin (403)', async () => {
+      await request(server()).post('/documents/reindex').set('Origin', ORIGIN).expect(401);
+      const { jar } = await signup('bulk-csrf@clinic.example');
+      await request(server())
+        .post('/documents/reindex')
+        .set('Origin', 'https://evil.example')
+        .set('Cookie', jar.header())
+        .expect(403);
     });
   });
 });

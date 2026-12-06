@@ -110,6 +110,14 @@ export class DocumentsController {
     return this.documents.remove(principal.workspaceId, id);
   }
 
+  @Post('reindex')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: 'Process every ready source again (e.g. after a chunking change)' })
+  @ApiAcceptedResponse({ ...LIST_DOC, description: 'The sources queued again' })
+  reindexAll(@CurrentUser() principal: AuthPrincipal): Promise<Document[]> {
+    return this.documents.reindexAll(principal.workspaceId);
+  }
+
   @Post(':id/reindex')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'Process a source again' })

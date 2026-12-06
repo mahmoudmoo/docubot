@@ -22,6 +22,8 @@ const COPY = {
     answer: 'Answer',
     save: 'Save to knowledge base',
     reindex: 'Re-index',
+    reindexAll: 'Re-index all',
+    reindexAllStarted: 'Re-indexing started. Each source shows Ready again when it is done.',
     delete: 'Delete',
     table: 'Documents',
     empty: 'No documents yet — upload your FAQs, price lists or policies.',
@@ -42,6 +44,8 @@ const COPY = {
     answer: 'الإجابة',
     save: 'حفظ في قاعدة المعرفة',
     reindex: 'إعادة الفهرسة',
+    reindexAll: 'إعادة فهرسة الكل',
+    reindexAllStarted: 'بدأت إعادة الفهرسة. سيظهر كل مصدر «جاهز» مرة أخرى عند انتهائه.',
     delete: 'حذف',
     table: 'المستندات',
     empty: 'لا توجد مستندات بعد — ارفع أسئلتك الشائعة أو قوائم الأسعار أو السياسات.',
@@ -75,6 +79,11 @@ export class KnowledgeBasePage {
     this.table = page.getByRole('region', { name: this.copy.table });
     this.dropzone = page.getByRole('button', { name: this.copy.dropzone });
     this.fileInput = page.locator('input[type="file"]');
+  }
+
+  /** Header action that re-indexes every Ready source (asks for confirmation first). */
+  get reindexAllButton(): Locator {
+    return this.page.getByRole('button', { name: this.copy.reindexAll, exact: true });
   }
 
   get addTextButton(): Locator {

@@ -174,7 +174,9 @@ model Bot {
   color               String
   suggestedQuestions  String[]
   allowedDomains      String[]
-  similarityThreshold Float          @default(0.7)
+  /// Minimum cosine similarity of the best chunk before the bot answers (DOC-27 calibration:
+  /// real gemini-embedding-001 scores in-scope questions ≈ 0.65–0.85 on topic-focused chunks).
+  similarityThreshold Float          @default(0.6)
   conversations       Conversation[]
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt

@@ -84,6 +84,12 @@ export const ChatErrorEventSchema = z.object({
   ]),
 });
 
+/**
+ * Default `Bot.similarityThreshold` (the Prisma column default must match). 0.60 since DOC-27:
+ * calibrated on real gemini-embedding-001 scores — see docs/ARCHITECTURE.md → Similarity threshold.
+ */
+export const DEFAULT_SIMILARITY_THRESHOLD = 0.6;
+
 /** Playground-only retrieval details: every top-k chunk, also those below the threshold. */
 export const ChatDebugEventSchema = z.object({
   threshold: z.number(),

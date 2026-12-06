@@ -22,7 +22,9 @@ export function createBot(
       color: overrides.color ?? '#4F46E5',
       suggestedQuestions: ['What are your opening hours?'],
       allowedDomains: overrides.allowedDomains ?? ['localhost'],
-      similarityThreshold: overrides.similarityThreshold ?? 0.7,
+      ...(overrides.similarityThreshold === undefined
+        ? {}
+        : { similarityThreshold: overrides.similarityThreshold }),
     },
   });
 }

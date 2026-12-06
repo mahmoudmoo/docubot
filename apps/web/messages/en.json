@@ -114,6 +114,7 @@
     "subtitle": "The bot answers only from these sources.",
     "addText": "Add text / FAQ",
     "upload": "Upload files",
+    "reindexAll": "Re-index all",
     "empty": "No documents yet — upload your FAQs, price lists or policies.",
     "loading": "Loading documents",
     "loadError": "We could not load your documents.",
@@ -174,7 +175,12 @@
       "deleted": "{name} was deleted.",
       "deleteFailed": "Could not delete {name}. It was restored.",
       "reindexFailed": "Could not re-index {name}. Please try again.",
-      "alreadyProcessing": "{name} is already being processed."
+      "alreadyProcessing": "{name} is already being processed.",
+      "reindexAllTitle": "Re-index all ready sources?",
+      "reindexAllDescription": "Every ready source ({count}) will be processed again with the latest settings. The bot keeps answering from the current version until each one is ready.",
+      "reindexAllStarted": "Re-indexing started. Each source shows Ready again when it is done.",
+      "nothingToReindex": "No ready sources to re-index.",
+      "reindexAllFailed": "Could not start re-indexing. Please try again."
     },
     "addForm": {
       "title": "Add text or FAQ",

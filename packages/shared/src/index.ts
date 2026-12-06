@@ -92,6 +92,7 @@ export {
   ChatSourceSchema,
   ChatSourcesEventSchema,
   ChatTokenEventSchema,
+  DEFAULT_SIMILARITY_THRESHOLD,
   normalizeChatMessage,
   PlaygroundChatRequestSchema,
   type ChatDebugEvent,

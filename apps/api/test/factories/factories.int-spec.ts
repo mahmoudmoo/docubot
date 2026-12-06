@@ -1,3 +1,5 @@
+import { DEFAULT_SIMILARITY_THRESHOLD } from '@docubot/shared';
+
 import {
   createBot,
   createChunk,
@@ -32,7 +34,11 @@ describe('test factories (integration)', () => {
       documentId: document.id,
       workspaceId: workspace.id,
     });
-    expect(bot).toMatchObject({ workspaceId: workspace.id, similarityThreshold: 0.7 });
+    // The Prisma column default (migration bot_similarity_threshold_0_6) matches the shared constant.
+    expect(bot).toMatchObject({
+      workspaceId: workspace.id,
+      similarityThreshold: DEFAULT_SIMILARITY_THRESHOLD,
+    });
     expect(conversation).toMatchObject({ workspaceId: workspace.id, botId: bot.id, number: 1001 });
     expect(message).toMatchObject({
       conversationId: conversation.id,

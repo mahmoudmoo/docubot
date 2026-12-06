@@ -131,6 +131,21 @@ export class DocumentsRepository {
     return exists ? 'busy' : 'missing';
   }
 
+  /**
+   * Flips every `READY` document of the workspace to `PROCESSING` in one statement, so they are
+   * chunked and embedded again (e.g. after a chunker change). `FAILED` documents are left for
+   * the owner to retry one by one; `PROCESSING` ones are already on their way.
+   *
+   * @returns the documents this call moved to `PROCESSING`.
+   */
+  startReindexReady(workspaceId: string): Promise<DocumentRecord[]> {
+    return this.prisma.document.updateManyAndReturn({
+      where: { workspaceId, status: 'READY' },
+      data: { status: 'PROCESSING', error: null },
+      select: SELECT,
+    });
+  }
+
   /** The document as the API exposes it, or `null` outside this workspace. */
   find(workspaceId: string, id: string): Promise<DocumentRecord | null> {
     return this.prisma.document.findFirst({ where: { id, workspaceId }, select: SELECT });
