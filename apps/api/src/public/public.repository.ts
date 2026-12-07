@@ -22,6 +22,9 @@ export interface WidgetBot {
   allowedDomains: string[];
   businessName: string | null;
   defaultLanguage: DefaultLanguage;
+  /** Per-bot widget rate-limit overrides; null = the global defaults. */
+  widgetVisitorPerMinute: number | null;
+  widgetDailyLimit: number | null;
 }
 
 /**
@@ -45,6 +48,8 @@ export class PublicRepository {
         color: true,
         suggestedQuestions: true,
         allowedDomains: true,
+        widgetVisitorPerMinute: true,
+        widgetDailyLimit: true,
         workspace: { select: { name: true, defaultLanguage: true } },
       },
     });

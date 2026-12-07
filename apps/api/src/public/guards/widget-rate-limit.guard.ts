@@ -18,6 +18,7 @@ import {
 import { RateLimitRepository } from '../../common/throttler/rate-limit.repository';
 import { AppConfigService } from '../../config/app-config.service';
 
+import type { WidgetBot } from '../public.repository';
 import type { WidgetRequest } from '../widget-cors';
 import type { Response } from 'express';
 
@@ -34,23 +35,32 @@ export interface RateLimitRule {
 export const hashKey = (parts: readonly string[]): string =>
   createHash('sha256').update(parts.join('|')).digest('hex');
 
+/** What the widget limits need to know about a bot: its id and its optional overrides. */
+export type WidgetLimitBot = Pick<WidgetBot, 'id' | 'widgetVisitorPerMinute' | 'widgetDailyLimit'>;
+
 /**
  * The counters one widget message increments, in check order. Per visitor the key is
  * visitorId + IP: a new visitor id alone (cleared `localStorage`) or a new IP alone (phone
  * switching networks) starts fresh counters, but a scripted client faking ids from one IP is
  * still capped by the per-bot quota. The bot quota is checked last, so one visitor who is
  * already blocked cannot burn the whole bot's daily budget.
+ *
+ * A bot may carry stricter overrides (the public demo bot, DOC-24). The daily override can only
+ * lower `globalBotPerDay` (`WIDGET_BOT_DAILY_LIMIT`), never raise it, so the deployment-wide cost
+ * cap always holds.
  */
 export function widgetRateLimitRules(
-  botId: string,
+  bot: WidgetLimitBot,
   visitorId: string,
   ip: string,
-  botPerDay: number,
+  globalBotPerDay: number,
 ): RateLimitRule[] {
+  const botId = bot.id;
+  const botPerDay = Math.min(bot.widgetDailyLimit ?? globalBotPerDay, globalBotPerDay);
   return [
     {
       key: hashKey(['widget', 'visitor-minute', botId, visitorId, ip]),
-      limit: WIDGET_VISITOR_PER_MINUTE,
+      limit: bot.widgetVisitorPerMinute ?? WIDGET_VISITOR_PER_MINUTE,
       ttlMs: MINUTE_MS,
     },
     {
@@ -78,7 +88,7 @@ export abstract class VisitorRateLimitGuard implements CanActivate {
   constructor(private readonly limits: RateLimitRepository) {}
 
   /** The windows one request counts against, in check order. */
-  protected abstract rules(botId: string, visitorId: string, ip: string): RateLimitRule[];
+  protected abstract rules(bot: WidgetBot, visitorId: string, ip: string): RateLimitRule[];
 
   /** Human-readable 429 message (clients branch on the `RATE_LIMITED` code). */
   protected abstract readonly limitMessage: string;
@@ -97,7 +107,7 @@ export abstract class VisitorRateLimitGuard implements CanActivate {
       return true;
     }
 
-    for (const rule of this.rules(bot.id, visitor.data, req.ip ?? 'unknown')) {
+    for (const rule of this.rules(bot, visitor.data, req.ip ?? 'unknown')) {
       const { hits, expiresAt } = await this.limits.hit(rule.key, rule.ttlMs);
       if (hits > rule.limit) {
         const seconds = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
@@ -114,7 +124,8 @@ export abstract class VisitorRateLimitGuard implements CanActivate {
 
 /**
  * Rate limits of `POST /public/bots/:publicKey/chat` (every answer costs AI tokens): 20/min and
- * 200/day per visitor + IP, and `WIDGET_BOT_DAILY_LIMIT` per bot.
+ * 200/day per visitor + IP, and `WIDGET_BOT_DAILY_LIMIT` per bot — or the bot's stricter
+ * overrides (`widgetVisitorPerMinute`, `widgetDailyLimit`).
  *
  * @throws HttpException (429 `RATE_LIMITED`) with `Retry-After` in seconds.
  */
@@ -128,7 +139,7 @@ export class WidgetRateLimitGuard extends VisitorRateLimitGuard {
     this.botPerDay = config.get('WIDGET_BOT_DAILY_LIMIT');
   }
 
-  protected rules(botId: string, visitorId: string, ip: string): RateLimitRule[] {
-    return widgetRateLimitRules(botId, visitorId, ip, this.botPerDay);
+  protected rules(bot: WidgetBot, visitorId: string, ip: string): RateLimitRule[] {
+    return widgetRateLimitRules(bot, visitorId, ip, this.botPerDay);
   }
 }
