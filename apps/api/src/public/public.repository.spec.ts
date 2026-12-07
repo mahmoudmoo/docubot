@@ -25,6 +25,8 @@ describe('PublicRepository', () => {
       color: '#4F46E5',
       suggestedQuestions: [],
       allowedDomains: ['localhost'],
+      widgetVisitorPerMinute: 10,
+      widgetDailyLimit: null,
       workspace: { name: 'Smile Care', defaultLanguage: 'AUTO' },
     });
 
@@ -38,6 +40,8 @@ describe('PublicRepository', () => {
       allowedDomains: ['localhost'],
       businessName: 'Smile Care',
       defaultLanguage: 'AUTO',
+      widgetVisitorPerMinute: 10,
+      widgetDailyLimit: null,
     });
     expect(prisma.bot.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { publicKey: 'bot_x' } }),

@@ -15,6 +15,8 @@ const bot: WidgetBot = {
   allowedDomains: ['smilecare.example', '*.clinic.example', 'localhost'],
   businessName: 'Smile Care',
   defaultLanguage: 'AUTO',
+  widgetVisitorPerMinute: null,
+  widgetDailyLimit: null,
 };
 
 function setup(found: WidgetBot | null = bot) {
@@ -29,12 +31,13 @@ function setup(found: WidgetBot | null = bot) {
   return { service, guard: new BotOriginGuard(service as unknown as PublicService) };
 }
 
-function contextFor(method: string, origin?: string) {
+function contextFor(method: string, origin?: string, extra: Record<string, string> = {}) {
   const headers: Record<string, string> = {};
+  const requestHeaders = new Map(Object.entries({ ...extra, ...(origin ? { origin } : {}) }));
   const req: Record<string, unknown> = {
     method,
     params: { publicKey: 'bot_AAAAAAAAAAAAAAAA' },
-    get: (name: string) => (name.toLowerCase() === 'origin' ? origin : undefined),
+    get: (name: string) => requestHeaders.get(name.toLowerCase()),
   };
   const res = {
     headers,
@@ -99,6 +102,27 @@ describe('BotOriginGuard', () => {
       code: 'ORIGIN_NOT_ALLOWED',
     });
     expect(headers).not.toHaveProperty('Access-Control-Allow-Origin');
+  });
+
+  it("accepts a same-origin GET (no Origin header) by its Referer's origin", async () => {
+    const { guard } = setup();
+    const { context, req } = contextFor('GET', undefined, {
+      referer: 'https://smilecare.example/en/demo',
+      'sec-fetch-site': 'same-origin',
+    });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(req.widgetBot).toBe(bot);
+  });
+
+  it('rejects a same-origin request whose Referer is not an allowed domain', async () => {
+    const { guard } = setup();
+    const { context } = contextFor('GET', undefined, {
+      referer: 'https://evil.example/',
+      'sec-fetch-site': 'same-origin',
+    });
+
+    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });
 
   it('answers 404 for an unknown or rotated key, before looking at the origin', async () => {

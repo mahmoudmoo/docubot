@@ -200,3 +200,10 @@ export {
   type StatsRange,
 } from './stats';
 export { isolateInline, isolateLtrRuns } from './bidi';
+export {
+  BOT_PUBLIC_KEY_PATTERN,
+  DEMO_BOT_PER_DAY,
+  DEMO_BOT_PUBLIC_KEY,
+  DEMO_VISITOR_PER_MINUTE,
+  resolveDemoBotKey,
+} from './demo';

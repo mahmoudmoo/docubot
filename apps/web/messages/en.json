@@ -501,7 +501,8 @@
   },
   "landing": {
     "title": "DocuBot",
-    "tagline": "AI customer support that answers from your documents — in Arabic and English."
+    "tagline": "AI customer support that answers from your documents — in Arabic and English.",
+    "liveDemo": "Live demo"
   },
   "dev": {
     "title": "UI kit",
@@ -590,5 +591,52 @@
     "rotateConfirm": "Rotate key",
     "rotated": "Key rotated. Copy the new code and update your website.",
     "rotateFailed": "We could not rotate the key. Please try again."
+  },
+  "demo": {
+    "meta": {
+      "title": "Smile Care Dental Clinic — DocuBot live demo",
+      "description": "A fictional dental clinic website with the real DocuBot chat widget. Ask in Arabic or English."
+    },
+    "banner": {
+      "label": "About this demo",
+      "text": "Live demo of DocuBot. The clinic is fictional, and conversations may be reviewed to improve the product — please don’t share personal data.",
+      "about": "What is DocuBot?",
+      "switchLanguage": "العربية"
+    },
+    "brand": {
+      "name": "Smile Care",
+      "suffix": "Dental Clinic"
+    },
+    "nav": {
+      "label": "Clinic",
+      "services": "Services",
+      "prices": "Prices",
+      "branches": "Branches",
+      "contact": "Contact"
+    },
+    "hero": {
+      "tag": "DEMO WEBSITE · fictional clinic",
+      "title": "Gentle dental care in Maadi and Heliopolis",
+      "subtitle": "Questions about prices, insurance or opening hours? Ask our assistant in the corner — in Arabic or English."
+    },
+    "services": {
+      "checkups": {
+        "title": "Check-ups",
+        "body": "Full exam and X-ray."
+      },
+      "cleaning": {
+        "title": "Cleaning",
+        "body": "Scaling and polishing."
+      },
+      "fillings": {
+        "title": "Fillings & root canals",
+        "body": "Same-week appointments."
+      }
+    },
+    "info": {
+      "prices": "Check-up 300 EGP, cleaning 600 EGP. Ask the assistant for the full 2026 price list.",
+      "branches": "Maadi, Heliopolis and Sheikh Zayed. Open Saturday to Thursday 10 AM – 10 PM, Friday 2 – 10 PM.",
+      "contact": "Book by phone or WhatsApp, or ask the assistant about the booking policy."
+    }
   }
 }

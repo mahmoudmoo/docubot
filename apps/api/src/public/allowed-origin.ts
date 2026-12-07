@@ -39,3 +39,35 @@ function hostOf(origin: string | undefined): string | undefined {
     return undefined;
   }
 }
+
+/** The request headers {@link pageOrigin} reads. */
+export type HeaderReader = (name: string) => string | undefined;
+
+/**
+ * The origin of the page that sent a widget request.
+ *
+ * Normally the `Origin` header. Browsers leave it out of **same-origin** GET requests, though,
+ * which is exactly the case when the widget runs on the web app's own host (the public demo page,
+ * DOC-24): its `/api` calls go to the page's own origin. For those, and only when the browser
+ * itself marks the request `Sec-Fetch-Site: same-origin`, the origin of the `Referer` is used.
+ *
+ * Why this does not weaken the allow-list: a page on another site always makes these calls
+ * cross-origin, so its browser always sends `Origin` (and `Sec-Fetch-Site: cross-site`), and
+ * pages can set neither header. Only a non-browser client could fake these headers — and it could
+ * fake `Origin` just as well; the rate limits are what cap such clients.
+ */
+export function pageOrigin(header: HeaderReader): string | undefined {
+  const origin = header('origin');
+  if (origin !== undefined) {
+    return origin;
+  }
+  const referer = header('referer');
+  if (header('sec-fetch-site') !== 'same-origin' || referer === undefined) {
+    return undefined;
+  }
+  try {
+    return new URL(referer).origin;
+  } catch {
+    return undefined;
+  }
+}

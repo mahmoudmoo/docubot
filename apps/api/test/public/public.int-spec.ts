@@ -113,6 +113,19 @@ describe('Public widget API (integration, fake AI)', () => {
       expect(ApiErrorSchema.parse(res.body).error.code).toBe('ORIGIN_NOT_ALLOWED');
     });
 
+    it('serves a same-origin GET (browsers omit Origin) by its Referer, e.g. the demo page', async () => {
+      await request(server())
+        .get(path('config'))
+        .set('Referer', `${SITE}/en/demo`)
+        .set('Sec-Fetch-Site', 'same-origin')
+        .expect(200);
+      await request(server())
+        .get(path('config'))
+        .set('Referer', `${SITE}/en/demo`)
+        .set('Sec-Fetch-Site', 'cross-site')
+        .expect(403);
+    });
+
     it('404s an unknown key and a rotated-away key', async () => {
       await request(server())
         .get(path('config', 'bot_AAAAAAAAAAAAAAAA'))
@@ -227,6 +240,20 @@ describe('Public widget API (integration, fake AI)', () => {
       expect(res.headers['access-control-expose-headers']).toBe('Retry-After');
       // Another visitor is not affected.
       await chat({ visitorId: VISITOR_B, message: CHECKUP_AR }).expect(200);
+    });
+
+    it("applies a bot's stricter overrides (the live demo: 10/min per visitor)", async () => {
+      await db.prisma.bot.update({
+        where: { id: bot.id },
+        data: { widgetVisitorPerMinute: 10, widgetDailyLimit: 500 },
+      });
+      for (let i = 0; i < 10; i++) {
+        await chat({ visitorId: VISITOR_A, message: ' ' }).expect(400);
+      }
+
+      const res = await chat({ visitorId: VISITOR_A, message: CHECKUP_AR }).expect(429);
+
+      expect(ApiErrorSchema.parse(res.body).error.code).toBe('RATE_LIMITED');
     });
   });
 

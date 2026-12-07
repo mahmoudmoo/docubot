@@ -134,6 +134,11 @@ erDiagram
   (password from `SEED_OWNER_PASSWORD`), workspace, bot "Smile Assistant", the five demo documents
   (text fixtures in `apps/api/prisma/fixtures/`, chunked by the ingestion chunker and embedded with the configured provider, `FakeAiProvider` by default) and
   conversations #1038–#1042. It runs in one transaction and does nothing if the owner already exists.
+- `pnpm seed:demo` creates or updates the **public live demo** (DOC-24, `/[locale]/demo`): its own workspace
+  (owner `live-demo@smilecare.example` with no usable password), the bot with the fixed public key
+  `DEMO_BOT_PUBLIC_KEY` from `packages/shared` and stricter limits, and the same five fixtures stored as
+  `PROCESSING` and queued for the API's ingestion worker. Production-safe and idempotent; see
+  [deploy.md → Live demo](deploy.md#live-demo).
 - Integration tests use `apps/api/test/db.ts` (one Testcontainers Postgres per run, migrated once, truncated
   before each test) and the factories in `apps/api/test/factories/`. Set `TEST_DATABASE_URL` to reuse the
   `db-test` service from `docker-compose.yml` (port 5433) instead of starting a container.
@@ -464,6 +469,7 @@ API runs as serverless instances.
 
 The embeddable widget (`apps/widget`) runs on customer sites and calls `apps/api/src/public` cross-origin, without
 cookies. Routes, CORS, rate limits and the threat model are in [widget.md](widget.md); in short: `BotOriginGuard`
-resolves the bot from its public key and checks `Origin` against the bot's `allowedDomains`, the dashboard's CORS
+resolves the bot from its public key and checks `Origin` (for same-origin GETs, which carry none: the `Referer`
+of a `Sec-Fetch-Site: same-origin` request) against the bot's `allowedDomains`, the dashboard's CORS
 policy and CSRF `OriginGuard` skip these routes (`@WidgetRoute()`), answers reuse `ChatEngine` (source `WIDGET`,
 no `debug` event) and counters live in `RateLimitBucket` (Postgres).

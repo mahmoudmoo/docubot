@@ -7,10 +7,12 @@ import type { AppConfigService } from '../../config/app-config.service';
 
 const VISITOR = '0b6f0a7e-3f1c-4c8e-9a51-2c1d8f0e4b7a';
 const OTHER_VISITOR = '6f1d3a52-8c0e-4b9a-a7d4-0e2f5c9b1a63';
+const bot = (id: string) => ({ id, widgetVisitorPerMinute: null, widgetDailyLimit: null });
+const B1 = bot('b1');
 
 describe('widgetRateLimitRules', () => {
   it('limits 20/min and 200/day per visitor + IP, then the bot quota', () => {
-    const rules = widgetRateLimitRules('b1', VISITOR, '1.2.3.4', 2000);
+    const rules = widgetRateLimitRules(B1, VISITOR, '1.2.3.4', 2000);
     expect(rules.map(({ limit, ttlMs }) => [limit, ttlMs])).toEqual([
       [20, 60_000],
       [200, 86_400_000],
@@ -18,18 +20,33 @@ describe('widgetRateLimitRules', () => {
     ]);
   });
 
+  it('applies stricter per-bot overrides (the demo bot: 10/min, 500/day)', () => {
+    const demo = { id: 'demo', widgetVisitorPerMinute: 10, widgetDailyLimit: 500 };
+    const rules = widgetRateLimitRules(demo, VISITOR, '1.2.3.4', 2000);
+    expect(rules.map(({ limit }) => limit)).toEqual([10, 200, 500]);
+    // Same counters as without overrides: changing a limit does not reset anyone's window.
+    expect(rules.map(({ key }) => key)).toEqual(
+      widgetRateLimitRules(bot('demo'), VISITOR, '1.2.3.4', 2000).map(({ key }) => key),
+    );
+  });
+
+  it('never lets a per-bot daily limit raise the deployment-wide cap', () => {
+    const generous = { id: 'b1', widgetVisitorPerMinute: null, widgetDailyLimit: 10_000 };
+    expect(widgetRateLimitRules(generous, VISITOR, '1.2.3.4', 2000)[2]?.limit).toBe(2000);
+  });
+
   it('hashes keys, so no raw IP or visitor id is stored', () => {
-    for (const { key } of widgetRateLimitRules('b1', VISITOR, '1.2.3.4', 2000)) {
+    for (const { key } of widgetRateLimitRules(B1, VISITOR, '1.2.3.4', 2000)) {
       expect(key).toMatch(/^[0-9a-f]{64}$/);
       expect(key).not.toContain('1.2.3.4');
     }
   });
 
   it('separates visitors, IPs and bots, but shares the bot quota between visitors', () => {
-    const base = widgetRateLimitRules('b1', VISITOR, '1.2.3.4', 2000);
-    const otherVisitor = widgetRateLimitRules('b1', OTHER_VISITOR, '1.2.3.4', 2000);
-    const otherIp = widgetRateLimitRules('b1', VISITOR, '5.6.7.8', 2000);
-    const otherBot = widgetRateLimitRules('b2', VISITOR, '1.2.3.4', 2000);
+    const base = widgetRateLimitRules(B1, VISITOR, '1.2.3.4', 2000);
+    const otherVisitor = widgetRateLimitRules(B1, OTHER_VISITOR, '1.2.3.4', 2000);
+    const otherIp = widgetRateLimitRules(B1, VISITOR, '5.6.7.8', 2000);
+    const otherBot = widgetRateLimitRules(bot('b2'), VISITOR, '1.2.3.4', 2000);
 
     expect(otherVisitor[0]?.key).not.toBe(base[0]?.key);
     expect(otherIp[0]?.key).not.toBe(base[0]?.key);
@@ -49,7 +66,11 @@ describe('WidgetRateLimitGuard', () => {
     const limits = { hit } as unknown as RateLimitRepository;
     const config = { get: () => 2000 } as unknown as AppConfigService;
     const headers: Record<string, string> = {};
-    const req = { widgetBot: { id: 'b1' }, body, ip: '1.2.3.4' };
+    const req = {
+      widgetBot: B1 as { id: string; widgetVisitorPerMinute: number | null },
+      body,
+      ip: '1.2.3.4',
+    };
     const res = {
       setHeader: (name: string, value: string) => {
         Object.assign(headers, { [name]: value });
@@ -80,6 +101,12 @@ describe('WidgetRateLimitGuard', () => {
     expect(hit).toHaveBeenCalledTimes(1);
   });
 
+  it("applies the bot's own per-visitor limit", async () => {
+    const { guard, context, req } = setup([11]);
+    req.widgetBot = { ...B1, widgetVisitorPerMinute: 10 };
+    await expect(guard.canActivate(context)).rejects.toThrow(HttpException);
+  });
+
   it('enforces the per-bot daily quota', async () => {
     const { guard, context } = setup([1, 1, 2001]);
     await expect(guard.canActivate(context)).rejects.toThrow(HttpException);
@@ -96,7 +123,7 @@ describe('WidgetRateLimitGuard', () => {
     delete (req as { ip?: string }).ip;
     await guard.canActivate(context);
     expect(hit).toHaveBeenCalledWith(
-      widgetRateLimitRules('b1', VISITOR, 'unknown', 2000)[0]?.key,
+      widgetRateLimitRules(B1, VISITOR, 'unknown', 2000)[0]?.key,
       60_000,
     );
   });

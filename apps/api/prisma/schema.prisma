@@ -163,23 +163,28 @@ model Chunk {
 }
 
 model Bot {
-  id                  String         @id @default(cuid(2))
-  workspaceId         String         @unique
-  workspace           Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id                     String         @id @default(cuid(2))
+  workspaceId            String         @unique
+  workspace              Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   /// Public widget identifier (`bot_` + 16 chars). Not a secret: it is embedded in customer sites.
-  publicKey           String         @unique
-  name                String
-  welcomeMessage      String
+  publicKey              String         @unique
+  name                   String
+  welcomeMessage         String
   /// Hex colour, e.g. #4F46E5.
-  color               String
-  suggestedQuestions  String[]
-  allowedDomains      String[]
+  color                  String
+  suggestedQuestions     String[]
+  allowedDomains         String[]
   /// Minimum cosine similarity of the best chunk before the bot answers (DOC-27 calibration:
   /// real gemini-embedding-001 scores in-scope questions ≈ 0.65–0.85 on topic-focused chunks).
-  similarityThreshold Float          @default(0.6)
-  conversations       Conversation[]
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  similarityThreshold    Float          @default(0.6)
+  /// Widget messages per visitor (visitorId + IP) per minute; null = the global default. Only the
+  /// seeded live demo sets it (DOC-24); there is no dashboard setting yet.
+  widgetVisitorPerMinute Int?
+  /// Widget messages per day for this bot; null = `WIDGET_BOT_DAILY_LIMIT`. Never raises that cap.
+  widgetDailyLimit       Int?
+  conversations          Conversation[]
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
 }
 
 model Conversation {

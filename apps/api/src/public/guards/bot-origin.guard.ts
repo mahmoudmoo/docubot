@@ -7,7 +7,7 @@ import {
 
 import { WidgetErrorCode } from '@docubot/shared';
 
-import { isOriginAllowed } from '../allowed-origin';
+import { isOriginAllowed, pageOrigin } from '../allowed-origin';
 import { PublicService } from '../public.service';
 import {
   setWidgetCorsHeaders,
@@ -25,8 +25,9 @@ import type { Response } from 'express';
  * Threat: anyone can copy a public key from a customer's HTML and embed the bot on their own
  * site, spending the customer's AI quota and putting words in their mouth. Browsers always send
  * `Origin` on these cross-origin requests and pages cannot forge it, so the allow-list stops
- * that. A request without `Origin` (curl, servers) is rejected too: the API is for the widget
- * only, and the rate limits and per-bot quota cap what a scripted client could still do.
+ * that. Same-origin requests (the widget on the web app's own host) carry no `Origin`; see
+ * `pageOrigin` for how those are recognised. A request without any page origin (curl, servers)
+ * is rejected too: the API is for the widget only, and the rate limits and per-bot quota cap what a scripted client could still do.
  *
  * @throws NotFoundException (404) for an unknown or rotated key.
  * @throws ForbiddenException (403 `ORIGIN_NOT_ALLOWED`) when the origin is missing or not allowed.
@@ -44,7 +45,7 @@ export class BotOriginGuard implements CanActivate {
     res.vary('Origin');
 
     const bot = await this.service.findBot(String(req.params.publicKey));
-    const origin = req.get('origin');
+    const origin = pageOrigin((name) => req.get(name));
     if (origin === undefined || !isOriginAllowed(origin, bot.allowedDomains)) {
       throw new ForbiddenException({
         code: WidgetErrorCode.ORIGIN_NOT_ALLOWED,

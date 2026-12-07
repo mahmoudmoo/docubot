@@ -21,6 +21,7 @@
     "db:migrate": "pnpm --filter @docubot/api db:migrate",
     "db:migrate:dev": "pnpm --filter @docubot/api db:migrate:dev",
     "db:seed": "pnpm --filter @docubot/api db:seed",
+    "seed:demo": "pnpm --filter @docubot/api seed:demo",
     "db:reset": "pnpm --filter @docubot/api db:reset",
     "db:studio": "pnpm --filter @docubot/api db:studio",
     "format": "prettier --write .",

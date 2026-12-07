@@ -4,6 +4,8 @@ import { WIDGET_LEADS_PER_HOUR } from '@docubot/shared';
 
 import { hashKey, type RateLimitRule, VisitorRateLimitGuard } from './widget-rate-limit.guard';
 
+import type { WidgetBot } from '../public.repository';
+
 const HOUR_MS = 60 * 60_000;
 
 /**
@@ -34,7 +36,7 @@ export function leadRateLimitRules(botId: string, visitorId: string): RateLimitR
 export class LeadRateLimitGuard extends VisitorRateLimitGuard {
   protected readonly limitMessage = 'Too many attempts. Please try again later.';
 
-  protected rules(botId: string, visitorId: string): RateLimitRule[] {
-    return leadRateLimitRules(botId, visitorId);
+  protected rules(bot: Pick<WidgetBot, 'id'>, visitorId: string): RateLimitRule[] {
+    return leadRateLimitRules(bot.id, visitorId);
   }
 }

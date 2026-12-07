@@ -21,6 +21,8 @@ const bot: WidgetBot = {
   allowedDomains: ['smilecare.example'],
   businessName: 'Smile Care',
   defaultLanguage: 'AR',
+  widgetVisitorPerMinute: null,
+  widgetDailyLimit: null,
 };
 
 function setup() {

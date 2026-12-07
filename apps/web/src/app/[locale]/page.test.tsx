@@ -34,6 +34,14 @@ describe('HomePage', () => {
     expect(screen.getByText(/يجيب من مستنداتك/)).toBeInTheDocument();
   });
 
+  it.each([
+    ['en', 'Live demo'],
+    ['ar', 'جرّب العرض الحي'],
+  ] as const)('links to the live demo (%s)', (locale, name) => {
+    renderWithIntl(<HomePage />, locale);
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', `/${locale}/demo`);
+  });
+
   it('offers the language switcher', () => {
     renderWithIntl(<HomePage />);
     expect(screen.getByRole('button', { name: 'switch' })).toBeInTheDocument();
