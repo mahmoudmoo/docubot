@@ -17,7 +17,7 @@ import type { useConversationDetail } from './use-conversations';
 
 /** `mailto:` target for a stored email: the address stays readable, anything odd is escaped. */
 export function mailtoHref(email: string): string {
-  return `mailto:${encodeURIComponent(email).replace('%40', '@')}`;
+  return `mailto:${encodeURIComponent(email).replaceAll('%40', '@')}`;
 }
 
 /**
