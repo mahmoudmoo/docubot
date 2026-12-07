@@ -16,6 +16,11 @@ const replace = vi.fn();
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ replace }),
   usePathname: () => '/onboarding',
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -32,7 +37,7 @@ const COPY = {
     language: 'Default answer language',
     back: 'Back',
     next: 'Continue',
-    finish: 'Finish',
+    finish: 'Go to dashboard',
     tooShort: 'Enter at least 2 characters.',
     badSite: 'Enter a valid domain, for example smilecare.example.',
   },
@@ -157,12 +162,28 @@ describe('OnboardingWizard', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(COPY.en.install);
-    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    // Step 4 shows the real snippet and a way to test it before finishing.
+    expect(await screen.findByText(/data-bot="bot_aaaaaaaaaaaaaaaa"/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Test in Playground' })).toHaveAttribute(
+      'href',
+      '/playground',
+    );
+    expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Go to dashboard' }));
 
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith('/dashboard');
     });
     expect(api.progress).toEqual([{ step: 4 }, { completed: true }]);
+  });
+
+  it('keeps Go to dashboard disabled until the install code has loaded', async () => {
+    server.use(http.get(apiUrl('/bot'), () => apiError(500, 'INTERNAL_ERROR')));
+    server.use(...fakeWorkspaceApi({ ...freshWorkspace, onboardingStep: 4 }).handlers);
+    renderWithIntl(<OnboardingWizard />);
+
+    expect(await screen.findByText('We could not load your install code.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to dashboard' })).toBeDisabled();
   });
 
   it('shows an alert and stays on the step when saving fails', async () => {

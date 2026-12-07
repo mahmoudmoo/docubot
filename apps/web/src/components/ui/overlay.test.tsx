@@ -158,10 +158,61 @@ describe('CodeBlock', () => {
       await Promise.resolve();
     });
     act(() => {
-      vi.advanceTimersByTime(2500);
+      vi.advanceTimersByTime(1500);
     });
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
     vi.useRealTimers();
+  });
+
+  it('keeps the Copied state until 1.5 s have passed, not before', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderWithIntl(<CodeBlock code="x" />);
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(1400);
+    });
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('announces the copy through a polite live region and honours a custom label', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<CodeBlock code="x" copyLabel="Copy code" />);
+    await user.click(screen.getByRole('button', { name: 'Copy code' }));
+    expect(
+      await screen.findByText('Copied', { selector: '[aria-live="polite"]' }),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back to selecting the text when the Clipboard API is unavailable', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<CodeBlock code="fallback code" />);
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    // jsdom has no execCommand: the copy fails and the user is told to press Ctrl+C.
+    Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true });
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+
+    expect(
+      await screen.findByText(/Press Ctrl\+C/, { selector: '[aria-live="polite"]' }),
+    ).toBeInTheDocument();
+    expect(window.getSelection()?.toString()).toBe('fallback code');
+    vi.restoreAllMocks();
+  });
+
+  it('reports Copied when the fallback copy command succeeds', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<CodeBlock code="fallback code" />);
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    Object.defineProperty(document, 'execCommand', { value: () => true, configurable: true });
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it('has a keyboard-focusable scroll area', () => {

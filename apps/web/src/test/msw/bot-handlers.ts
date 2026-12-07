@@ -22,6 +22,10 @@ export interface FakeBotApi {
   patches: unknown[];
   /** When set, `PATCH /bot` answers 500 once. */
   failNextPatch: boolean;
+  /** Number of `POST /bot/rotate-key` calls received. */
+  rotations: number;
+  /** When set, `POST /bot/rotate-key` answers 500 once. */
+  failNextRotation: boolean;
 }
 
 /** In-memory stand-in for `GET/PATCH /bot` that mirrors the server's contrast rule. */
@@ -31,6 +35,8 @@ export function fakeBotApi(initial: Bot = defaultBot): FakeBotApi {
     state: { ...initial },
     patches: [],
     failNextPatch: false,
+    rotations: 0,
+    failNextRotation: false,
   };
   api.handlers = [
     http.get(apiUrl('/bot'), () => HttpResponse.json(api.state)),
@@ -52,6 +58,21 @@ export function fakeBotApi(initial: Bot = defaultBot): FakeBotApi {
       }
       api.state = { ...api.state, ...body };
       return HttpResponse.json(api.state);
+    }),
+    http.post(apiUrl('/bot/rotate-key'), () => {
+      if (api.failNextRotation) {
+        api.failNextRotation = false;
+        return HttpResponse.json(
+          { error: { code: 'INTERNAL_ERROR', message: 'boom', requestId: 'r1' } },
+          { status: 500 },
+        );
+      }
+      api.rotations += 1;
+      api.state = {
+        ...api.state,
+        publicKey: `bot_rotated${String(api.rotations).padStart(5, '0')}`,
+      };
+      return HttpResponse.json({ publicKey: api.state.publicKey });
     }),
   ] as FakeBotApi['handlers'];
   return api;
