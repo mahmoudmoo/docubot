@@ -6,7 +6,10 @@ A business uploads its FAQs, price lists and policies; DocuBot turns them into a
 answers visitors **only from those documents**, cites its sources, and hands unanswered questions back to the
 owner as leads. The dashboard is bilingual (Arabic RTL / English LTR).
 
-**Live demo:** [docubot-web.vercel.app](https://docubot-web.vercel.app) · API health:
+**Try it (no sign-up):** [Smile Care dental clinic demo](https://docubot-web.vercel.app/en/demo) ·
+[بالعربي](https://docubot-web.vercel.app/ar/demo) — a fictional clinic's website with the real chat widget.
+
+**Live app:** [docubot-web.vercel.app](https://docubot-web.vercel.app) · API health:
 [docubot-api.vercel.app/health](https://docubot-api.vercel.app/health) — deployed automatically after green CI
 on `main` ([docs/deploy.md](docs/deploy.md)).
 
@@ -58,6 +61,7 @@ E2E runs reset and seed their own `docubot_e2e` database, never your dev data �
 | `pnpm db:migrate`        | Applies the committed migrations (`prisma migrate deploy`)      |
 | `pnpm db:migrate:dev`    | Creates a new migration from schema changes                     |
 | `pnpm db:seed`           | Seeds the Smile Care demo (idempotent)                          |
+| `pnpm seed:demo`         | Creates/updates the public live demo bot (production-safe)      |
 | `pnpm db:reset`          | Drops everything, re-applies migrations and seeds               |
 | `pnpm db:studio`         | Opens Prisma Studio                                             |
 

@@ -63,42 +63,84 @@ Values are never committed. `.env.example` documents every variable with a safe 
 
 ### Vercel — `docubot-api` (Production + Preview, marked _Sensitive_)
 
-| Variable                     | Value / notes                                                                                                                                                                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | Neon **pooled** connection string (`…-pooler…neon.tech/…?sslmode=require`). The app never uses the direct URL.                                                                                                                                                                  |
-| `AI_PROVIDER`                | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Embeddings (DOC-11) and chat answers (DOC-13) use Gemini.                                                                                                                                                  |
-| `GEMINI_API_KEY`             | **Secret, runtime only. Required with `AI_PROVIDER=gemini`** (the API refuses to boot without it). Google AI Studio key; used only server-side in the `x-goog-api-key` header to `generativelanguage.googleapis.com`, never logged.                                             |
-| `GEMINI_EMBEDDING_MODEL`     | Optional, runtime. Defaults to `gemini-embedding-001` (asked for 768-dim vectors). Change only together with a re-index.                                                                                                                                                        |
-| `GEMINI_CHAT_MODEL`          | Optional, runtime (not a secret). Defaults to `gemini-3.5-flash-lite` (fast first token, minimal thinking so the 400-token output cap is spent on the answer). Set only to switch models.                                                                                       |
-| `CRON_SECRET`                | Optional **Secret**, runtime only, ≥ 16 chars. Vercel Cron sends it as `Authorization: Bearer …` to `GET /internal/ingestion/drain` (daily safety net). Unset: that route answers 401 to everyone; uploads and dashboard polling still process documents.                       |
-| `LOG_LEVEL`                  | `info`                                                                                                                                                                                                                                                                          |
-| `CORS_ORIGINS`               | `https://docubot-web.vercel.app,https://docubot-web-*-mahmoud-ashraf2.vercel.app` (production + previews, see [CORS](#cors))                                                                                                                                                    |
-| `JWT_ACCESS_SECRET`          | **Required.** Signs access tokens (HS256), ≥ 32 chars. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Use different values for Production and Preview. The API refuses to boot without it, or with the `.env.example` placeholder. |
-| `JWT_ACCESS_SECRET_PREVIOUS` | Optional, only during a [rotation](#secret-rotation).                                                                                                                                                                                                                           |
-| `AUTH_RATE_LIMIT`            | Leave unset (defaults to 5 requests/min/IP on signup, login, refresh; production rejects values above 5).                                                                                                                                                                       |
-| `WIDGET_BOT_DAILY_LIMIT`     | Optional, runtime (not a secret). Widget messages per bot per day across all visitors (default 2000). Raise only for a customer with real traffic; per-visitor limits (20/min, 200/day) are fixed. See [widget.md](widget.md#security-model).                                   |
-| `APP_VERSION`                | **Not set in the dashboard.** The workflow passes the commit SHA per deployment (`--env`); Git-based previews fall back to Vercel's `VERCEL_GIT_COMMIT_SHA`; locally it is the package version.                                                                                 |
+| Variable                     | Value / notes                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`               | Neon **pooled** connection string (`…-pooler…neon.tech/…?sslmode=require`). The app never uses the direct URL.                                                                                                                                                                                                                 |
+| `AI_PROVIDER`                | `gemini`. The API refuses to boot in production with `fake` (DOC-5). Embeddings (DOC-11) and chat answers (DOC-13) use Gemini.                                                                                                                                                                                                 |
+| `GEMINI_API_KEY`             | **Secret, runtime only. Required with `AI_PROVIDER=gemini`** (the API refuses to boot without it). Google AI Studio key; used only server-side in the `x-goog-api-key` header to `generativelanguage.googleapis.com`, never logged.                                                                                            |
+| `GEMINI_EMBEDDING_MODEL`     | Optional, runtime. Defaults to `gemini-embedding-001` (asked for 768-dim vectors). Change only together with a re-index.                                                                                                                                                                                                       |
+| `GEMINI_CHAT_MODEL`          | Optional, runtime (not a secret). Defaults to `gemini-3.5-flash-lite` (fast first token, minimal thinking so the 400-token output cap is spent on the answer). Set only to switch models.                                                                                                                                      |
+| `CRON_SECRET`                | **Secret**, runtime only, ≥ 16 chars; needed by the [live demo](#live-demo) seed (same value as the GitHub secret). Vercel Cron sends it as `Authorization: Bearer …` to `GET /internal/ingestion/drain` (daily safety net). Unset: that route answers 401 to everyone; uploads and dashboard polling still process documents. |
+| `LOG_LEVEL`                  | `info`                                                                                                                                                                                                                                                                                                                         |
+| `CORS_ORIGINS`               | `https://docubot-web.vercel.app,https://docubot-web-*-mahmoud-ashraf2.vercel.app` (production + previews, see [CORS](#cors))                                                                                                                                                                                                   |
+| `JWT_ACCESS_SECRET`          | **Required.** Signs access tokens (HS256), ≥ 32 chars. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Use different values for Production and Preview. The API refuses to boot without it, or with the `.env.example` placeholder.                                                |
+| `JWT_ACCESS_SECRET_PREVIOUS` | Optional, only during a [rotation](#secret-rotation).                                                                                                                                                                                                                                                                          |
+| `AUTH_RATE_LIMIT`            | Leave unset (defaults to 5 requests/min/IP on signup, login, refresh; production rejects values above 5).                                                                                                                                                                                                                      |
+| `WIDGET_BOT_DAILY_LIMIT`     | Optional, runtime (not a secret). Widget messages per bot per day across all visitors (default 2000). Raise only for a customer with real traffic; per-visitor limits (20/min, 200/day) are fixed. See [widget.md](widget.md#security-model).                                                                                  |
+| `APP_VERSION`                | **Not set in the dashboard.** The workflow passes the commit SHA per deployment (`--env`); Git-based previews fall back to Vercel's `VERCEL_GIT_COMMIT_SHA`; locally it is the package version.                                                                                                                                |
 
 `NODE_ENV=production` and `VERCEL=1` are set by Vercel. `API_PORT` is ignored on Vercel (the runtime owns the socket).
 `VERCEL=1` makes the API trust `X-Forwarded-For` (Vercel's edge overwrites it), so rate limits see the real client IP.
 
 ### Vercel — `docubot-web`
 
-| Variable              | Production / Preview                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_API_URL` | `https://docubot-api.vercel.app` — destination of the `/api/*` proxy, baked in at build time (rebuild after changing it) |
+| Variable                   | Production / Preview                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`      | `https://docubot-api.vercel.app` — destination of the `/api/*` proxy, baked in at build time (rebuild after changing it)                                                                                                                                                                                                                                                                      |
+| `NEXT_PUBLIC_DEMO_BOT_KEY` | **Optional — leave unset.** Public key the demo page embeds. Unset, it is `DEMO_BOT_PUBLIC_KEY` from `packages/shared`, which is also what `pnpm seed:demo` gives the demo bot. If you ever set it: a plain **Config** variable (never _Sensitive_ — sensitive values are not available to the prebuilt `vercel build`), and set the GitHub variable `DEMO_BOT_PUBLIC_KEY` to the same value. |
 
 ### GitHub — repository secrets (Settings → Secrets and variables → Actions)
 
-| Secret                  | Used by                           | How to get it                                                            |
-| ----------------------- | --------------------------------- | ------------------------------------------------------------------------ |
-| `VERCEL_TOKEN`          | `deploy.yml` (Vercel CLI)         | Vercel → Account Settings → Tokens, scoped to the `mahmoud-ashraf2` team |
-| `VERCEL_ORG_ID`         | `deploy.yml`                      | Vercel team settings → Team ID (`team_…`)                                |
-| `VERCEL_PROJECT_ID_API` | `deploy.yml`                      | `docubot-api` → Settings → General → Project ID                          |
-| `VERCEL_PROJECT_ID_WEB` | `deploy.yml`                      | `docubot-web` → Settings → General → Project ID                          |
-| `DIRECT_URL`            | `deploy.yml`, migration step only | Neon → Connection details → **un**-pooled connection string              |
+| Secret                  | Used by                                            | How to get it                                                            |
+| ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------ |
+| `VERCEL_TOKEN`          | `deploy.yml` (Vercel CLI)                          | Vercel → Account Settings → Tokens, scoped to the `mahmoud-ashraf2` team |
+| `VERCEL_ORG_ID`         | `deploy.yml`                                       | Vercel team settings → Team ID (`team_…`)                                |
+| `VERCEL_PROJECT_ID_API` | `deploy.yml`                                       | `docubot-api` → Settings → General → Project ID                          |
+| `VERCEL_PROJECT_ID_WEB` | `deploy.yml`                                       | `docubot-web` → Settings → General → Project ID                          |
+| `DIRECT_URL`            | `deploy.yml`, migration step only; `seed-demo.yml` | Neon → Connection details → **un**-pooled connection string              |
+| `CRON_SECRET`           | `seed-demo.yml` (calls the API's drain route)      | The **same value** as `CRON_SECRET` in Vercel `docubot-api`              |
+
+Optional repository **variable** (Settings → Secrets and variables → Actions → Variables): `DEMO_BOT_PUBLIC_KEY`, only
+if `NEXT_PUBLIC_DEMO_BOT_KEY` is set in Vercel (same value).
 
 CI on pull requests uses none of these.
+
+## Live demo
+
+The public demo ([/en/demo](https://docubot-web.vercel.app/en/demo), [/ar/demo](https://docubot-web.vercel.app/ar/demo),
+DOC-24) is a fictional clinic page served by `docubot-web` that embeds the real `/widget.js` with the demo bot's
+public key. The bot lives in its own workspace in the production database, created by `pnpm seed:demo`
+(`apps/api/prisma/seed-live-demo.ts`):
+
+- **Deterministic key.** The page and the seed both default to `DEMO_BOT_PUBLIC_KEY` (`packages/shared/src/demo.ts`),
+  so there is no generated key to copy. It is public by design, like every bot key; the allow-list (`docubot-web.vercel.app`
+  only) and the rate limits protect it.
+- **Safe on production.** It only ever writes the demo workspace (owner `live-demo@smilecare.example`, which has no
+  usable password, so nobody can log in to it). It stops without writing anything if that email belongs to a real
+  account or the key belongs to another workspace. Re-runs keep already ingested documents (no embedding cost) and
+  re-create only new, changed or failed ones.
+- **Real embeddings without exposing the Gemini key.** The seed stores the documents as `PROCESSING` and queues
+  `ingest-document` jobs, like an upload. The deployed API embeds them with Gemini when its drain route is called; the
+  workflow calls `GET /internal/ingestion/drain` with `CRON_SECRET` until every document is `READY`.
+- **Stricter limits** on the demo bot (`Bot.widgetVisitorPerMinute = 10`, `Bot.widgetDailyLimit = 500`), and a banner
+  saying the clinic is fictional and conversations may be reviewed.
+
+**Owner steps (once, after the PR that adds it is merged and deployed):**
+
+1. Vercel → `docubot-api` → Settings → Environment Variables: make sure `CRON_SECRET` exists for Production
+   (Secret, ≥ 16 chars, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`). If you
+   add or change it, redeploy (_Actions → Deploy → Run workflow_ on `main`).
+2. GitHub → Settings → Secrets and variables → Actions → New repository secret `CRON_SECRET` with the same value.
+3. GitHub → Actions → **Seed live demo** → Run workflow (branch `main`, keep `allowed_domains` =
+   `docubot-web.vercel.app`). It ends with a smoke test of the widget config and the demo page.
+4. Open https://docubot-web.vercel.app/en/demo and /ar/demo and ask a few questions in each language.
+
+Re-run step 3 whenever the fixtures in `apps/api/prisma/fixtures/` change. To remove the demo, delete the user
+`live-demo@smilecare.example` in Neon (cascades to its workspace, bot, documents and conversations).
+
+Locally: `pnpm db:up && pnpm db:migrate`, then `DEMO_ALLOWED_DOMAINS=localhost pnpm seed:demo` and, with the API
+running with a `CRON_SECRET`, add `DEMO_DRAIN_URL=http://localhost:4000/internal/ingestion/drain CRON_SECRET=…` to
+ingest the documents (fake AI by default). The E2E suite does exactly this.
 
 ## Serverless constraints (API on Vercel)
 
