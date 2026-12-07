@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBody,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -31,12 +32,16 @@ import {
   type WidgetFeedbackResponse,
   WidgetFeedbackRequestSchema,
   WidgetFeedbackResponseSchema,
+  type WidgetLeadResponse,
+  WidgetLeadRequestSchema,
+  WidgetLeadResponseSchema,
 } from '@docubot/shared';
 
 import { writeSse } from '../chat/sse';
 import { CurrentWidgetBot } from './current-widget-bot.decorator';
-import { WidgetChatDto, WidgetFeedbackDto } from './dto/widget.dto';
+import { WidgetChatDto, WidgetFeedbackDto, WidgetLeadDto } from './dto/widget.dto';
 import { BotOriginGuard } from './guards/bot-origin.guard';
+import { LeadRateLimitGuard } from './guards/lead-rate-limit.guard';
 import { WidgetRateLimitGuard } from './guards/widget-rate-limit.guard';
 import { PublicService } from './public.service';
 import { WidgetRoute } from './widget-route.decorator';
@@ -62,7 +67,7 @@ export class PublicController {
   constructor(private readonly service: PublicService) {}
 
   /** CORS preflight: the guard has already checked the origin and set the headers. */
-  @Options(['config', 'chat', 'messages/:messageId/feedback'])
+  @Options(['config', 'chat', 'messages/:messageId/feedback', 'conversations/:conversationId/lead'])
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'CORS preflight for an allowed origin' })
   preflight(): void {
@@ -111,5 +116,22 @@ export class PublicController {
     @Body() body: WidgetFeedbackDto,
   ): Promise<WidgetFeedbackResponse> {
     return this.service.feedback(bot, messageId, body);
+  }
+
+  @Post('conversations/:conversationId/lead')
+  @UseGuards(LeadRateLimitGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Leave the visitor's email on an unanswered conversation" })
+  @ApiBody(schema(WidgetLeadRequestSchema, 'input'))
+  @ApiOkResponse(schema(WidgetLeadResponseSchema, 'output'))
+  @ApiNotFoundResponse({ description: "Conversation is not this visitor's" })
+  @ApiConflictResponse({ description: 'Conversation was answered, or lead capture is off' })
+  @ApiTooManyRequestsResponse({ description: '5 per hour per visitor (Retry-After)' })
+  lead(
+    @CurrentWidgetBot() bot: WidgetBot,
+    @Param('conversationId') conversationId: string,
+    @Body() body: WidgetLeadDto,
+  ): Promise<WidgetLeadResponse> {
+    return this.service.saveLead(bot, conversationId, body);
   }
 }

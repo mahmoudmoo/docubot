@@ -21,6 +21,7 @@ const SITE = 'https://smilecare.example';
 const VISITOR_A = '0b6f0a7e-3f1c-4c8e-9a51-2c1d8f0e4b7a';
 const VISITOR_B = '6f1d3a52-8c0e-4b9a-a7d4-0e2f5c9b1a63';
 const CHECKUP_AR = 'الكشف بكام؟';
+const OUT_OF_SCOPE_AR = 'بتعملوا زراعة شعر؟';
 
 function parseSse(text: string): ChatEvent[] {
   return text
@@ -279,6 +280,134 @@ describe('Public widget API (integration, fake AI)', () => {
         .set('Origin', SITE)
         .send({ visitorId: VISITOR_A, feedback: 'UP' })
         .expect(404);
+    });
+  });
+
+  describe('POST conversations/:id/lead', () => {
+    async function unanswered(visitorId = VISITOR_A) {
+      const res = await chat({ visitorId, message: OUT_OF_SCOPE_AR }).expect(200);
+      const events = parseSse(res.text);
+      return {
+        conversationId: eventOf(events, 'meta')?.data.conversationId ?? '',
+        done: eventOf(events, 'done')?.data,
+      };
+    }
+
+    const lead = (conversationId: string, body: Record<string, unknown>, origin = SITE) =>
+      request(server())
+        .post(path(`conversations/${conversationId}/lead`))
+        .set('Origin', origin)
+        .send(body);
+
+    it('offers the form on a fallback and saves the email the owner then sees', async () => {
+      const { conversationId, done } = await unanswered();
+      expect(done).toMatchObject({ fallback: true, askEmail: true });
+
+      const res = await lead(conversationId, {
+        visitorId: VISITOR_A,
+        email: ' Visitor@Example.com ',
+      }).expect(200);
+
+      expect(res.body).toEqual({ conversationId, saved: true });
+      expect(res.headers['access-control-allow-origin']).toBe(SITE);
+      const conversation = await db.prisma.conversation.findUniqueOrThrow({
+        where: { id: conversationId },
+      });
+      expect(conversation).toMatchObject({
+        status: 'UNANSWERED',
+        leadEmail: 'visitor@example.com',
+      });
+
+      // Idempotent: sending again (or a corrected email) just updates the same field.
+      await lead(conversationId, { visitorId: VISITOR_A, email: 'visitor@example.com' }).expect(
+        200,
+      );
+      await lead(conversationId, { visitorId: VISITOR_A, email: 'fixed@example.com' }).expect(200);
+      await expect(
+        db.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } }),
+      ).resolves.toMatchObject({ leadEmail: 'fixed@example.com' });
+    });
+
+    it("404s another visitor's conversation and another tenant's bot", async () => {
+      const { conversationId } = await unanswered();
+
+      const res = await lead(conversationId, {
+        visitorId: VISITOR_B,
+        email: 'b@example.com',
+      }).expect(404);
+      expect(ApiErrorSchema.parse(res.body).error.code).toBe('NOT_FOUND');
+
+      const other = await createWorkspace(db.prisma);
+      const otherBot = await createBot(db.prisma, other.id, {
+        allowedDomains: ['smilecare.example'],
+      });
+      await request(server())
+        .post(path(`conversations/${conversationId}/lead`, otherBot.publicKey))
+        .set('Origin', SITE)
+        .send({ visitorId: VISITOR_A, email: 'a@example.com' })
+        .expect(404);
+      await expect(
+        db.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } }),
+      ).resolves.toMatchObject({ leadEmail: null });
+    });
+
+    it('409s an answered conversation', async () => {
+      const first = await chat({ visitorId: VISITOR_A, message: CHECKUP_AR }).expect(200);
+      const conversationId = eventOf(parseSse(first.text), 'meta')?.data.conversationId ?? '';
+
+      const res = await lead(conversationId, {
+        visitorId: VISITOR_A,
+        email: 'a@example.com',
+      }).expect(409);
+      expect(ApiErrorSchema.parse(res.body).error.code).toBe('CONFLICT');
+    });
+
+    it('does not ask for an email in SAY_ONLY mode, and refuses one', async () => {
+      await db.prisma.workspace.update({
+        where: { id: bot.workspaceId },
+        data: { fallbackMode: 'SAY_ONLY' },
+      });
+      const { conversationId, done } = await unanswered();
+      expect(done).toMatchObject({ fallback: true, askEmail: false });
+
+      await lead(conversationId, { visitorId: VISITOR_A, email: 'a@example.com' }).expect(409);
+    });
+
+    it('400s an invalid or over-long email and 403s a disallowed origin', async () => {
+      const { conversationId } = await unanswered();
+      await lead(conversationId, { visitorId: VISITOR_A, email: 'not-an-email' }).expect(400);
+      await lead(conversationId, {
+        visitorId: VISITOR_A,
+        email: `${'a'.repeat(64)}@${'b'.repeat(186)}.com`,
+      }).expect(400);
+      await lead(
+        conversationId,
+        { visitorId: VISITOR_A, email: 'a@example.com' },
+        'https://evil.example',
+      ).expect(403);
+    });
+
+    it('preflights the lead route', async () => {
+      await request(server())
+        .options(path('conversations/c1/lead'))
+        .set('Origin', SITE)
+        .set('Access-Control-Request-Method', 'POST')
+        .expect(204);
+    });
+
+    it('429s the 6th lead of a visitor within an hour', async () => {
+      const { conversationId } = await unanswered();
+      for (let i = 0; i < 5; i++) {
+        await lead(conversationId, { visitorId: VISITOR_A, email: `v${i}@example.com` }).expect(
+          200,
+        );
+      }
+      const res = await lead(conversationId, {
+        visitorId: VISITOR_A,
+        email: 'v6@example.com',
+      }).expect(429);
+      expect(ApiErrorSchema.parse(res.body).error.code).toBe('RATE_LIMITED');
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
     });
   });
 });

@@ -5,7 +5,7 @@ import type { PrismaService } from '../database/prisma.service';
 function setup() {
   const prisma = {
     bot: { findUnique: jest.fn() },
-    conversation: { findFirst: jest.fn() },
+    conversation: { findFirst: jest.fn(), updateMany: jest.fn() },
     message: { findFirst: jest.fn() },
   };
   return { prisma, repository: new PublicRepository(prisma as unknown as PrismaService) };
@@ -59,6 +59,41 @@ describe('PublicRepository', () => {
     expect(prisma.conversation.findFirst).toHaveBeenCalledWith({
       where: { id: 'c1', workspaceId: 'w1', botId: 'b1', source: 'WIDGET', visitorId: VISITOR },
       select: { id: true },
+    });
+  });
+
+  it("finds the lead target only in the visitor's own widget conversation", async () => {
+    const { prisma, repository } = setup();
+    prisma.conversation.findFirst
+      .mockResolvedValueOnce({
+        id: 'c1',
+        status: 'UNANSWERED',
+        workspace: { fallbackMode: 'ASK_EMAIL' },
+      })
+      .mockResolvedValueOnce(null);
+
+    await expect(repository.findLeadTarget(bot, 'c1', VISITOR)).resolves.toEqual({
+      id: 'c1',
+      status: 'UNANSWERED',
+      fallbackMode: 'ASK_EMAIL',
+    });
+    await expect(repository.findLeadTarget(bot, 'c1', VISITOR)).resolves.toBeNull();
+    expect(prisma.conversation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'c1', workspaceId: 'w1', botId: 'b1', source: 'WIDGET', visitorId: VISITOR },
+      }),
+    );
+  });
+
+  it('stores the lead email scoped to the tenant', async () => {
+    const { prisma, repository } = setup();
+    prisma.conversation.updateMany.mockResolvedValue({ count: 1 });
+
+    await repository.setLeadEmail(bot, 'c1', 'visitor@example.com');
+
+    expect(prisma.conversation.updateMany).toHaveBeenCalledWith({
+      where: { id: 'c1', workspaceId: 'w1' },
+      data: { leadEmail: 'visitor@example.com' },
     });
   });
 

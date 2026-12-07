@@ -156,8 +156,11 @@ export {
   type UpdateBotInput,
 } from './bot';
 export {
+  LEAD_EMAIL_MAX_LENGTH,
+  LeadEmailSchema,
   VisitorIdSchema,
   WIDGET_BOT_PER_DAY_DEFAULT,
+  WIDGET_LEADS_PER_HOUR,
   WIDGET_MAX_BODY_BYTES,
   WIDGET_VISITOR_PER_DAY,
   WIDGET_VISITOR_PER_MINUTE,
@@ -167,9 +170,13 @@ export {
   WidgetFeedbackRequestSchema,
   WidgetFeedbackResponseSchema,
   WidgetLanguageSchema,
+  WidgetLeadRequestSchema,
+  WidgetLeadResponseSchema,
   type WidgetChatRequest,
   type WidgetConfig,
   type WidgetFeedbackRequest,
   type WidgetFeedbackResponse,
   type WidgetLanguage,
+  type WidgetLeadRequest,
+  type WidgetLeadResponse,
 } from './widget';
