@@ -4,6 +4,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 import { API_URL, E2E_DATABASE_URL, HOST_SITE_URL, isCI, WEB_URL } from './support/env';
 
+// Random per run, shared with globalSetup through the environment (same process): it lets the
+// live-demo seed call the API's protected drain route (GET /internal/ingestion/drain).
+process.env.E2E_CRON_SECRET ??= randomBytes(24).toString('hex');
+
 /**
  * DocuBot E2E harness (see docs/testing.md).
  *
@@ -62,6 +66,7 @@ export default defineConfig({
         AUTH_RATE_LIMIT: '1000',
         // Random per run: the E2E database is throwaway and no secret is committed.
         JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
+        CRON_SECRET: process.env.E2E_CRON_SECRET,
       },
     },
     {
