@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
+import { InstallSection } from '@/components/install/install-section';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -51,26 +52,29 @@ function WidgetSettingsEditor({ bot }: { bot: Bot }) {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <form
-        noValidate
-        onSubmit={(event) => void onSubmit(event)}
-        className="border-border bg-background flex flex-col gap-5 rounded-lg border p-5"
-      >
-        <BotSettingsForm
-          variant="widget"
-          values={values}
-          errors={errors}
-          onChange={(patch) => {
-            setValues((current) => ({ ...current, ...patch }));
-            setErrors((current) => withoutErrors(current, patch));
-          }}
-        />
-        <div>
-          <Button type="submit" loading={update.isPending} disabled={!dirty}>
-            {t('save')}
-          </Button>
-        </div>
-      </form>
+      <div className="flex min-w-0 flex-col gap-6">
+        <form
+          noValidate
+          onSubmit={(event) => void onSubmit(event)}
+          className="border-border bg-background flex flex-col gap-5 rounded-lg border p-5"
+        >
+          <BotSettingsForm
+            variant="widget"
+            values={values}
+            errors={errors}
+            onChange={(patch) => {
+              setValues((current) => ({ ...current, ...patch }));
+              setErrors((current) => withoutErrors(current, patch));
+            }}
+          />
+          <div>
+            <Button type="submit" loading={update.isPending} disabled={!dirty}>
+              {t('save')}
+            </Button>
+          </div>
+        </form>
+        <InstallSection bot={bot} />
+      </div>
       <aside className="flex flex-col gap-2 lg:sticky lg:top-6">
         <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
           {t('previewTitle')}

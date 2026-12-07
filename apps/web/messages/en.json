@@ -14,7 +14,8 @@
     "required": "Required",
     "notFoundTitle": "Page not found",
     "notFoundBody": "The page you are looking for does not exist.",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "copySelected": "Code selected. Press Ctrl+C to copy."
   },
   "auth": {
     "login": "Log in",
@@ -60,8 +61,7 @@
     "logout": "Log out",
     "back": "Back",
     "continue": "Continue",
-    "finish": "Finish",
-    "comingSoon": "This step is coming soon. You can continue for now.",
+    "finish": "Go to dashboard",
     "steps": {
       "business": {
         "pill": "Business",
@@ -396,5 +396,39 @@
     "colorAmber": "Amber",
     "icons": "Directional icons",
     "next": "Next"
+  },
+  "install": {
+    "title": "Install code",
+    "intro": "Paste this code on your website to show the chat bubble. It works on any site you add under Allowed domains.",
+    "stepIntro": "Copy this code and paste it once on your website, ideally just before the closing body tag.",
+    "domainsNote": "The widget only appears on sites listed under Allowed domains. Add yours later in Widget & install.",
+    "snippetLabel": "Embed code",
+    "copyCode": "Copy code",
+    "loading": "Loading install code",
+    "loadError": "We could not load your install code.",
+    "retry": "Try again",
+    "testInPlayground": "Test in Playground",
+    "where": {
+      "title": "Where do I paste this?",
+      "html": {
+        "title": "HTML website",
+        "body": "Open your page's HTML file and paste the code just before the closing body tag, then upload the file. Paste it once; it works on every page that includes it."
+      },
+      "wordpress": {
+        "title": "WordPress",
+        "body": "In the dashboard open Appearance, then Theme File Editor, or use a header and footer plugin. Paste the code in the footer section and save."
+      },
+      "shopify": {
+        "title": "Shopify",
+        "body": "Open Online Store, then Themes, then Edit code. In theme.liquid paste the code just before the closing body tag and save."
+      }
+    },
+    "rotate": "Rotate key",
+    "rotateHint": "Rotating creates a new key. Use it if the code was shared by mistake.",
+    "rotateConfirmTitle": "Rotate the install key?",
+    "rotateConfirmBody": "Your current install code stops working immediately. The chat disappears from every site that uses it until you paste the new code.",
+    "rotateConfirm": "Rotate key",
+    "rotated": "Key rotated. Copy the new code and update your website.",
+    "rotateFailed": "We could not rotate the key. Please try again."
   }
 }

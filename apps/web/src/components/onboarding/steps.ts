@@ -2,8 +2,8 @@ import type { Workspace } from '@docubot/shared';
 
 import { BotStep } from './bot-step';
 import { BusinessStep } from './business-step';
-import { ComingSoonStep } from './coming-soon-step';
 import { DocumentsStep } from './documents-step';
+import { InstallStep } from './install-step';
 
 import type { ComponentType } from 'react';
 
@@ -32,12 +32,11 @@ export interface StepDefinition {
 }
 
 /**
- * The wizard's steps in order (index + 1 = `Workspace.onboardingStep`). Plug a real step in by
- * replacing its `ComingSoonStep` entry: DOC-19 (install).
+ * The wizard's steps in order (index + 1 = `Workspace.onboardingStep`).
  */
 export const STEPS: readonly StepDefinition[] = [
   { id: 'business', Component: BusinessStep },
   { id: 'documents', Component: DocumentsStep },
   { id: 'bot', Component: BotStep },
-  { id: 'install', Component: ComingSoonStep },
+  { id: 'install', Component: InstallStep },
 ];

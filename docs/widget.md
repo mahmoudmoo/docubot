@@ -15,7 +15,7 @@ TypeScript, one IIFE file, ~7 KB gzipped); public API: `apps/api/src/public`.
 
 Paste it once, anywhere in the page (end of `<body>` is best). Pasting it twice mounts one widget.
 
-1. Copy the bot's public key (`bot_…`) from the dashboard (the install page arrives with DOC-19).
+1. Copy the ready-made snippet (with the bot key) from **Widget & install → Install code**, or from onboarding step 4. "Rotate key" there issues a new key; the old snippet stops working at once. The snippet's host is the origin the dashboard is served from, so no extra configuration is needed.
 2. Add the site's hostname to the bot's **Allowed domains** (bot settings): `clinic.com`, and
    `www.clinic.com` if the site is also served there, or `*.clinic.com` for every subdomain. Without an
    allowed domain the widget does not render anywhere.

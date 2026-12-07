@@ -5,7 +5,7 @@ import { apiUrl } from '@/test/msw/auth-handlers';
 import { defaultBot } from '@/test/msw/bot-handlers';
 import { server } from '@/test/msw/server';
 
-import { fetchBot, updateBot } from './bot';
+import { fetchBot, rotateBotKey, updateBot } from './bot';
 import { createApiClient } from './client';
 
 const api = createApiClient();
@@ -31,5 +31,24 @@ describe('bot API', () => {
     );
     await expect(updateBot(api, { name: 'New' })).resolves.toMatchObject({ name: 'New' });
     expect(seen).toEqual({ method: 'PATCH', body: { name: 'New' } });
+  });
+});
+
+describe('rotateBotKey', () => {
+  it('posts to /bot/rotate-key and returns the new key', async () => {
+    let method = '';
+    server.use(
+      http.post(apiUrl('/bot/rotate-key'), ({ request }) => {
+        method = request.method;
+        return HttpResponse.json({ publicKey: 'bot_bbbbbbbbbbbbbbbb' });
+      }),
+    );
+    await expect(rotateBotKey(api)).resolves.toEqual({ publicKey: 'bot_bbbbbbbbbbbbbbbb' });
+    expect(method).toBe('POST');
+  });
+
+  it('rejects a response that breaks the contract', async () => {
+    server.use(http.post(apiUrl('/bot/rotate-key'), () => HttpResponse.json({})));
+    await expect(rotateBotKey(api)).rejects.toThrow();
   });
 });

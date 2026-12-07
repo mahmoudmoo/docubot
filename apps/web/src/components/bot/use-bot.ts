@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { fetchBot, updateBot } from '@/lib/api/bot';
+import { fetchBot, rotateBotKey, updateBot } from '@/lib/api/bot';
 import { useApiClient } from '@/lib/api/use-api-client';
 import type { Bot, UpdateBotInput } from '@docubot/shared';
 
@@ -22,6 +22,18 @@ export function useUpdateBot() {
     mutationFn: (input) => updateBot(api, input),
     onSuccess: (bot) => {
       queryClient.setQueryData(BOT_QUERY_KEY, bot);
+    },
+  });
+}
+
+/** Rotates the public key and patches only the key in the cached bot (other edits stay put). */
+export function useRotateKey() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => rotateBotKey(api),
+    onSuccess: ({ publicKey }) => {
+      queryClient.setQueryData<Bot>(BOT_QUERY_KEY, (bot) => (bot ? { ...bot, publicKey } : bot));
     },
   });
 }
