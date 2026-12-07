@@ -1,0 +1,75 @@
+# Creates or updates the public live demo (DOC-24) in production: the Smile Care workspace, its bot
+# (fixed public key, allowed on the production web host, stricter rate limits) and the five clinic
+# documents. Manual only, on main. Safe to re-run: it writes nothing but the demo workspace and
+# refuses to run if the demo email or key belongs to anything else (apps/api/prisma/seed/live-demo.ts).
+#
+# The documents are embedded by the deployed API with the real Gemini key, which never leaves
+# Vercel: the seed queues them, then calls the API's CRON_SECRET-protected drain route until they
+# are READY. Owner steps: docs/deploy.md → Live demo.
+name: Seed live demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      allowed_domains:
+        description: Comma-separated hosts the demo widget may run on
+        required: true
+        default: docubot-web.vercel.app
+
+permissions:
+  contents: read
+
+# Never two seeds at once, and never during a deploy's migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  API_URL: https://docubot-api.vercel.app
+  WEB_URL: https://docubot-web.vercel.app
+
+jobs:
+  seed:
+    name: seed
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://docubot-web.vercel.app/en/demo
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: seed-demo
+
+      - name: Build shared package
+        run: pnpm --filter @docubot/shared build
+
+      # Inputs reach the script through env (never interpolated into the shell) and are validated
+      # there (hostnames only).
+      - name: Seed the demo and ingest its documents
+        run: pnpm --filter @docubot/api seed:demo
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DEMO_BOT_PUBLIC_KEY: ${{ vars.DEMO_BOT_PUBLIC_KEY }}
+          DEMO_ALLOWED_DOMAINS: ${{ inputs.allowed_domains }}
+          DEMO_DRAIN_URL: ${{ env.API_URL }}/internal/ingestion/drain
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          DEMO_DRAIN_TIMEOUT_SECONDS: '900'
+
+      # What a visitor's browser does first: the widget config through the web app's proxy, from
+      # the demo page's origin.
+      - name: Smoke-test the demo bot
+        working-directory: apps/api
+        env:
+          DEMO_BOT_PUBLIC_KEY: ${{ vars.DEMO_BOT_PUBLIC_KEY }}
+        run: |
+          key="${DEMO_BOT_PUBLIC_KEY:-$(node -p "require('@docubot/shared').DEMO_BOT_PUBLIC_KEY")}"
+          curl --fail --silent --show-error --header "Origin: $WEB_URL" \
+            "$WEB_URL/api/public/bots/$key/config"
+          echo
+          curl --fail --silent --show-error --output /dev/null "$WEB_URL/en/demo"
