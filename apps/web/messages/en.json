@@ -107,7 +107,48 @@
     }
   },
   "dashboard": {
-    "title": "Dashboard"
+    "title": "Dashboard",
+    "rangeLabel": "Time range",
+    "range": {
+      "7d": "7 days",
+      "30d": "30 days"
+    },
+    "cards": {
+      "conversations": "Conversations",
+      "messagesAnswered": "Messages answered",
+      "unanswered": "Unanswered",
+      "documents": "Documents"
+    },
+    "notes": {
+      "change": "{pct} vs {range, select, 7d {last week} other {last month}}",
+      "noComparison": "Nothing to compare with yet",
+      "fromDocuments": "{pct, number, percent} from documents",
+      "noAnswers": "No answers yet",
+      "leftEmail": "{count, plural, one {# left an email} other {# left an email}}",
+      "noneUnanswered": "Every question was answered",
+      "chunks": "{count, plural, one {# chunk indexed} other {# chunks indexed}}"
+    },
+    "topQuestions": {
+      "title": "Top questions",
+      "empty": "No questions in this period yet.",
+      "count": "{count, number} times"
+    },
+    "attention": {
+      "title": "Needs your attention",
+      "description": "Questions the bot couldn't answer from your documents. Add the answer to your knowledge base so it can next time.",
+      "leftEmail": "left an email",
+      "none": "Nothing needs your attention. The bot answered everything in this period.",
+      "review": "Review unanswered"
+    },
+    "empty": {
+      "title": "Your stats will appear after your first conversations",
+      "description": "Try your bot in the playground, or install the widget on your site.",
+      "cta": "Open the playground"
+    },
+    "error": {
+      "title": "We could not load your stats",
+      "retry": "Try again"
+    }
   },
   "kb": {
     "title": "Knowledge base",

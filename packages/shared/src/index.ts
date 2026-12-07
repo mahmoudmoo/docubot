@@ -182,3 +182,14 @@ export {
   type WidgetLeadRequest,
   type WidgetLeadResponse,
 } from './widget';
+export {
+  ATTENTION_LIMIT,
+  STATS_RANGE_DAYS,
+  StatsOverviewQuerySchema,
+  StatsOverviewSchema,
+  StatsRangeSchema,
+  TOP_QUESTIONS_LIMIT,
+  type StatsOverview,
+  type StatsOverviewQuery,
+  type StatsRange,
+} from './stats';

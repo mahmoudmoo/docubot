@@ -434,6 +434,17 @@ token, so another tenant's id is a 404.
 | GET    | `/conversations/:id`     | summary + messages oldest first + `leadEmail`                                          |
 | PATCH  | `/messages/:id/feedback` | `{ feedback: UP\|DOWN\|NONE }`; assistant messages only (400 otherwise), idempotent    |
 
+### Dashboard overview (DOC-21)
+
+| Method | Path              | Notes      |
+| ------ | ----------------- | ---------- |
+| GET    | `/stats/overview` | `?range=7d | 30d`; conversations (+ change vs previous period), answers, unanswered, documents, top 5 questions, 3 to review |
+
+Workspace-scoped aggregates, five SQL round trips run in parallel (indexes `Conversation(workspaceId, createdAt)` and
+`Message(workspaceId, role, createdAt)`). Top questions are grouped by `normalizeQuestion` over the newest 5,000 visitor
+messages of the window. The 60 s cache is HTTP (`Cache-Control: private, max-age=60`, `Vary: Cookie`), never in memory: the
+API runs as serverless instances.
+
 - **Pagination** is keyset on `(lastMessageAt desc, id desc)`. The cursor is an opaque base64url of that key, so
   ties on the timestamp neither repeat nor skip rows; a malformed cursor is a 400.
 - **Filters**: `unanswered` = `status = UNANSWERED` (set sticky by a fallback answer), `negative` =

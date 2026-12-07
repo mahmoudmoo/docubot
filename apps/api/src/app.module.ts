@@ -17,6 +17,7 @@ import { DocumentsModule } from './documents/documents.module';
 import { HealthModule } from './health/health.module';
 import { PublicModule } from './public/public.module';
 import { QueueModule } from './queue/queue.module';
+import { StatsModule } from './stats/stats.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
@@ -37,6 +38,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     DocumentsModule,
     ChatModule,
     ConversationsModule,
+    StatsModule,
     PublicModule,
   ],
   providers: [
