@@ -4,7 +4,7 @@ import { type LucideIcon, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utils';
-import type { Feedback } from '@docubot/shared';
+import { type Feedback, isolateLtrRuns } from '@docubot/shared';
 
 import type { ChatMessage } from './use-playground-chat';
 
@@ -60,7 +60,7 @@ export function ChatMessageBubble({ message, onRetry, onRate }: ChatMessageBubbl
           className="bg-primary text-primary-foreground max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm whitespace-pre-wrap"
         >
           <span className="sr-only">{t('you')}: </span>
-          {message.text}
+          {isolateLtrRuns(message.text)}
         </p>
       </li>
     );
@@ -75,7 +75,7 @@ export function ChatMessageBubble({ message, onRetry, onRate }: ChatMessageBubbl
         >
           {message.text ? (
             <p dir={dir} lang={message.language} className="whitespace-pre-wrap">
-              {message.text}
+              {isolateLtrRuns(message.text)}
             </p>
           ) : null}
           <p className="text-red-800">{t(`errors.${message.failure ?? 'NETWORK'}`)}</p>
@@ -115,7 +115,7 @@ export function ChatMessageBubble({ message, onRetry, onRate }: ChatMessageBubbl
             ))}
           </span>
         ) : (
-          <p className="whitespace-pre-wrap">{message.text}</p>
+          <p className="whitespace-pre-wrap">{isolateLtrRuns(message.text)}</p>
         )}
         {message.sources.length > 0 ? (
           <p className="text-muted-foreground mt-1.5 text-xs" data-testid="message-source">

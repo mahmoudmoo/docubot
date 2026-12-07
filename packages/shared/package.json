@@ -18,6 +18,16 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./bidi": {
+      "import": {
+        "types": "./dist/bidi.d.ts",
+        "default": "./dist/bidi.js"
+      },
+      "require": {
+        "types": "./dist/bidi.d.cts",
+        "default": "./dist/bidi.cjs"
+      }
     }
   },
   "files": [

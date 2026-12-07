@@ -8,6 +8,8 @@ import { ChatPanel, type ChatPanelProps } from './chat-panel';
 
 import type { ChatMessage } from './use-playground-chat';
 
+// Digit runs in RTL text are wrapped in LRI/PDI (see isolateLtrRuns).
+const isolatedPrice = `سعر الكشف ${String.fromCharCode(0x2066)}300${String.fromCharCode(0x2069)} جنيه.`;
 const question = (text: string, language: 'en' | 'ar' = 'en'): ChatMessage => ({
   key: `q-${text}`,
   role: 'user',
@@ -83,7 +85,7 @@ describe('ChatPanel', () => {
     );
 
     expect(screen.getByText('الكشف بكام؟').closest('[dir]')).toHaveAttribute('dir', 'rtl');
-    expect(screen.getByText('سعر الكشف 300 جنيه.').closest('[dir]')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByText(isolatedPrice).closest('[dir]')).toHaveAttribute('dir', 'rtl');
     expect(screen.getByText('Do you accept AXA?').closest('[dir]')).toHaveAttribute('dir', 'ltr');
     // The source line speaks the answer's language too.
     const [arabicSource, englishSource] = screen.getAllByTestId('message-source');

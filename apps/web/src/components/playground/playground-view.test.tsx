@@ -20,6 +20,8 @@ import { renderWithIntl } from '@/test/render';
 import { CONVERSATION_STORAGE_KEY } from './use-playground-chat';
 
 // A stable router, like the real one: the API client is memoised on it.
+// Digit runs in RTL text are wrapped in LRI/PDI (see isolateLtrRuns).
+const isolatedPrice = `سعر الكشف ${String.fromCharCode(0x2066)}300${String.fromCharCode(0x2069)} جنيه.`;
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => router }));
 
@@ -236,7 +238,7 @@ describe('Playground page', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'ساحة التجربة' })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'جاري تحميل المحادثة…' })).toBeInTheDocument();
-    expect(await screen.findByText('سعر الكشف 300 جنيه.')).toBeInTheDocument();
+    expect(await screen.findByText(isolatedPrice)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'إجابة مفيدة' })).toHaveAttribute(
       'aria-pressed',
       'true',
