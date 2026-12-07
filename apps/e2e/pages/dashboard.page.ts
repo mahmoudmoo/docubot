@@ -18,7 +18,7 @@ const COPY = {
     topQuestions: 'أكثر الأسئلة تكرارًا',
     attention: 'يحتاج إلى انتباهك',
     review: 'مراجعة الأسئلة بدون إجابة',
-    range30: '٣٠ يومًا',
+    range30: '30 يومًا',
     leftEmail: 'ترك بريده الإلكتروني',
   },
 } as const;
