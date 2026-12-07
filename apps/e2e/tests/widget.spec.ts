@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures';
+import { AuthPage } from '../pages/auth.page';
 import { expectNoA11yViolations } from '../support/a11y';
 import { BLOCKED_HOST_SITE_URL, HOST_SITE_URL } from '../support/env';
 
@@ -16,6 +17,8 @@ const ALLOWED_SITE = HOST_SITE_URL;
 const BLOCKED_SITE = BLOCKED_HOST_SITE_URL;
 const AR_QUESTION = 'الكشف بكام؟';
 const EN_QUESTION = 'What are your opening hours?';
+/** Nothing in SOURCES covers it, so the fake AI falls back (DOC-18 lead hand-off). */
+const OUT_OF_SCOPE_AR = 'بتعملوا زراعة شعر؟';
 const SOURCES = [
   { title: 'prices-2026.pdf', text: `${AR_QUESTION} الكشف بـ 300 جنيه.` },
   { title: 'clinic-hours.md', text: `${EN_QUESTION} We are open 9 to 5, Saturday to Thursday.` },
@@ -39,14 +42,17 @@ const TEXT_AR: typeof TEXT_EN = {
 };
 const textFor = (locale: Locale) => (locale === 'ar' ? TEXT_AR : TEXT_EN);
 
+interface EmbeddableBot {
+  key: string;
+  owner: { email: string; password: string };
+}
+
 /** A fresh owner whose bot knows the two sources and allows `localhost`; returns its key. */
-async function embeddableBot(api: ApiClient, testInfo: TestInfo): Promise<string> {
+async function embeddableBot(api: ApiClient, testInfo: TestInfo): Promise<EmbeddableBot> {
   const id = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}-${testInfo.retry}`;
-  const signup = await api.signup({
-    name: 'Widget Owner',
-    email: `widget-${id}@e2e.example`,
-    password: 'e2e-password-123',
-  });
+  // Throwaway credentials of a per-test account in the reset-per-run E2E database.
+  const owner = { email: `widget-${id}@e2e.example`, password: 'e2e-password-123' };
+  const signup = await api.signup({ name: 'Widget Owner', ...owner });
   expect(signup.ok(), `signup failed with HTTP ${signup.status()}`).toBe(true);
   for (const source of SOURCES) {
     expect((await api.createTextDocument(source)).ok()).toBe(true);
@@ -66,7 +72,8 @@ async function embeddableBot(api: ApiClient, testInfo: TestInfo): Promise<string
     allowedDomains: ['localhost'],
   });
   expect(updated.ok(), `PATCH /bot failed with HTTP ${updated.status()}`).toBe(true);
-  return ((await (await api.getBot()).json()) as { publicKey: string }).publicKey;
+  const { publicKey } = (await (await api.getBot()).json()) as { publicKey: string };
+  return { key: publicKey, owner };
 }
 
 /** Opens the customer page, embedding the given bot, in the test's language. */
@@ -81,7 +88,7 @@ test.describe('embeddable widget', () => {
   }, testInfo) => {
     const locale = localeOf(testInfo);
     const t = textFor(locale);
-    const key = await embeddableBot(api, testInfo);
+    const { key } = await embeddableBot(api, testInfo);
     await openCustomerSite(page, ALLOWED_SITE, key, locale);
 
     const bubble = page.getByRole('button', { name: t.open });
@@ -120,7 +127,7 @@ test.describe('embeddable widget', () => {
     api,
   }, testInfo) => {
     const locale = localeOf(testInfo);
-    const key = await embeddableBot(api, testInfo);
+    const { key } = await embeddableBot(api, testInfo);
     await openCustomerSite(page, ALLOWED_SITE, key, locale);
 
     await page.getByRole('button', { name: textFor(locale).open }).click();
@@ -151,7 +158,7 @@ test.describe('embeddable widget', () => {
     page,
     api,
   }, testInfo) => {
-    const key = await embeddableBot(api, testInfo);
+    const { key } = await embeddableBot(api, testInfo);
     // The API answers 403 without CORS headers, so the browser reports a failed request and the
     // page cannot even read the status; the same request made directly shows the 403.
     const blocked = page.waitForEvent('requestfailed', (request) =>
@@ -168,5 +175,57 @@ test.describe('embeddable widget', () => {
     await expect(page.getByRole('button', { name: textFor(localeOf(testInfo)).open })).toHaveCount(
       0,
     );
+  });
+
+  test('captures the visitor email on an unanswered Arabic question for the owner', async ({
+    page,
+    api,
+  }, testInfo) => {
+    const locale = localeOf(testInfo);
+    const t = textFor(locale);
+    const { key, owner } = await embeddableBot(api, testInfo);
+    await openCustomerSite(page, ALLOWED_SITE, key, locale);
+
+    await page.getByRole('button', { name: t.open }).click();
+    const panel = page.getByRole('dialog', { name: 'Smile Assistant' });
+    await panel.getByPlaceholder(t.placeholder).fill(OUT_OF_SCOPE_AR);
+    await panel.getByPlaceholder(t.placeholder).press('Enter');
+
+    // The fallback is Arabic, so its form is too — even in the English widget.
+    const fallback = panel.locator('.msg.bot').filter({ hasText: 'سيب إيميلك' });
+    await expect(fallback).toHaveAttribute('dir', 'rtl');
+    const email = fallback.getByLabel('إيميلك');
+    await expect(email).toHaveAttribute('type', 'email');
+    await expect(email).toHaveAttribute('dir', 'ltr');
+
+    await fallback.getByRole('button', { name: 'ابعت' }).click();
+    await expect(fallback.getByText('اكتب إيميل صحيح.')).toBeVisible();
+
+    await email.fill('visitor@example.com');
+    await fallback.getByRole('button', { name: 'ابعت' }).click();
+    await expect(fallback.getByRole('status')).toHaveText('تمام! الفريق هيتواصل معاك.');
+    await expect(fallback.getByLabel('إيميلك')).toHaveCount(0);
+    await expectNoA11yViolations(page, { exclude: ['main'] });
+
+    // The owner logs in and finds the lead among the unanswered conversations. The list page
+    // itself is DOC-20; until then this reads the API it will render, with the owner's session.
+    const auth = new AuthPage(page, locale);
+    await auth.gotoLogin();
+    await auth.login(owner);
+    await expect(page).not.toHaveURL(/\/login/);
+    const list = await page.request.get('/api/conversations?filter=unanswered');
+    expect(list.ok()).toBe(true);
+    const { items } = (await list.json()) as {
+      items: { id: string; firstQuestion: string; leadEmail: string | null; status: string }[];
+    };
+    expect(items).toEqual([
+      expect.objectContaining({
+        firstQuestion: OUT_OF_SCOPE_AR,
+        status: 'UNANSWERED',
+        leadEmail: 'visitor@example.com',
+      }),
+    ]);
+    const detail = await page.request.get(`/api/conversations/${items[0]?.id ?? ''}`);
+    expect(await detail.json()).toMatchObject({ leadEmail: 'visitor@example.com' });
   });
 });
