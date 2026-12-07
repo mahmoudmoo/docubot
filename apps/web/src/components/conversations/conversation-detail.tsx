@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { DirectionalIcon } from '@/components/ui/directional-icon';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { ConversationDetail, ConversationMessage } from '@docubot/shared';
+import { type ConversationDetail, type ConversationMessage, isolateLtrRuns } from '@docubot/shared';
 
 import { AddAnswerDialog } from './add-answer-dialog';
 import { RelativeTime, SourceIcon, StatusBadge } from './conversation-row';
@@ -39,7 +39,7 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
           className="bg-primary text-primary-foreground max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm whitespace-pre-wrap"
         >
           <span className="sr-only">{t('visitor')}: </span>
-          {message.content}
+          {isolateLtrRuns(message.content)}
         </p>
       </li>
     );
@@ -52,7 +52,7 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
         className="bg-muted max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm"
       >
         <span className="sr-only">{t('bot')}: </span>
-        <p className="whitespace-pre-wrap">{message.content}</p>
+        <p className="whitespace-pre-wrap">{isolateLtrRuns(message.content)}</p>
         {message.sources.length > 0 ? (
           <p className="text-muted-foreground mt-1.5 text-xs" data-testid="message-source">
             {chat(`sourceLabel.${message.language ?? 'en'}`)}{' '}

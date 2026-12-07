@@ -98,7 +98,7 @@ test.describe('embeddable widget', () => {
     await expect(panel.getByPlaceholder(t.placeholder)).toBeFocused();
 
     await panel.getByRole('button', { name: AR_QUESTION }).click();
-    const arabic = panel.locator('.msg.bot').filter({ hasText: 'الكشف بـ 300 جنيه' });
+    const arabic = panel.locator('.msg.bot').filter({ hasText: /الكشف بـ .300. جنيه/ });
     await expect(arabic).toHaveAttribute('dir', 'rtl');
     await expect(arabic).toContainText(`${t.source}: prices-2026.pdf`);
     // Suggested questions disappear after the first message.

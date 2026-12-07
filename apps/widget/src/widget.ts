@@ -1,4 +1,5 @@
 import type { ChatEvent, WidgetConfig } from '@docubot/shared';
+import { isolateInline, isolateLtrRuns } from '@docubot/shared/bidi';
 
 import { ApiError, type ChatRequest } from './api';
 import { chatIcon, closeIcon, h, sendIcon } from './dom';
@@ -140,7 +141,11 @@ export class ChatWidget {
           'div',
           { class: 'titles' },
           h('h2', { class: 'title', id: 'docubot-title', dir: 'auto' }, config.name),
-          h('p', { class: 'subtitle' }, format(t.subtitle, { business: config.businessName })),
+          h(
+            'p',
+            { class: 'subtitle' },
+            format(t.subtitle, { business: isolateInline(config.businessName) }),
+          ),
         ),
         closeButton,
       ),
@@ -286,7 +291,7 @@ export class ChatWidget {
           break;
         case 'token':
           text += event.data.text;
-          bubble.textContent = text;
+          bubble.textContent = isolateLtrRuns(text);
           this.scrollToEnd();
           break;
         case 'sources':
@@ -332,7 +337,7 @@ export class ChatWidget {
         class: `msg ${message.role === 'user' ? 'user' : 'bot'}`,
         dir: textDirection(message.text),
       },
-      message.text,
+      isolateLtrRuns(message.text),
     );
     if (message.lead) {
       element.append(this.renderLead(message, message.lead));

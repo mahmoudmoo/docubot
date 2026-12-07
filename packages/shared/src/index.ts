@@ -199,3 +199,4 @@ export {
   type StatsOverviewQuery,
   type StatsRange,
 } from './stats';
+export { isolateInline, isolateLtrRuns } from './bidi';

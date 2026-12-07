@@ -6,6 +6,10 @@ import { ApiError, type ChatRequest } from './api';
 import { WidgetStorage } from './storage';
 import { type ChatApi, ChatWidget, HOST_ID, type WidgetOptions } from './widget';
 
+const FSI = String.fromCharCode(0x2068);
+const LRI = String.fromCharCode(0x2066);
+const PDI = String.fromCharCode(0x2069);
+
 const KEY = 'bot_AAAAAAAAAAAAAAAA';
 
 const config: WidgetConfig = {
@@ -128,7 +132,7 @@ describe('ChatWidget', () => {
   it('renders the header, welcome message, chips and footer from the config', () => {
     const { $, $$ } = mount();
     expect($('.title').textContent).toBe('Smile Assistant');
-    expect($('.subtitle').textContent).toBe("Answers from Smile Care's documents");
+    expect($('.subtitle').textContent).toBe(`Answers from ${FSI}Smile Care${PDI}'s documents`);
     const welcome = [...$('.welcome').children] as HTMLElement[];
     expect(welcome.map((line) => [line.textContent, line.dir])).toEqual([
       ['أهلاً بيك في Smile Care!', 'rtl'],
@@ -144,7 +148,7 @@ describe('ChatWidget', () => {
     const { $ } = mount({ language: 'ar' });
     expect($('.panel').dir).toBe('rtl');
     expect($('.panel').lang).toBe('ar');
-    expect($('.subtitle').textContent).toBe('إجابات من مستندات Smile Care');
+    expect($('.subtitle').textContent).toBe(`إجابات من مستندات ${FSI}Smile Care${PDI}`);
     expect(($('.input') as HTMLInputElement).placeholder).toBe('اكتب سؤالك...');
   });
 
@@ -186,6 +190,16 @@ describe('ChatWidget', () => {
     expect(widget.isOpen).toBe(false);
   });
 
+  it('isolates a phone number in an Arabic answer so it is not split or reordered', async () => {
+    const { widget, api, $$ } = mount();
+    api.chat = fakeApi([answer(['يمكنك الحجز على الرقم: ', '0100 000 0000.'], 'ar')]).chat;
+    widget.open();
+    await widget.send('تليفونات المكان ؟');
+    expect($$('.msg.bot').at(-1)?.firstChild?.textContent).toBe(
+      `يمكنك الحجز على الرقم: ${LRI}0100 000 0000${PDI}.`,
+    );
+  });
+
   it('streams tokens into an Arabic answer with sources, then announces it', async () => {
     const { widget, api, $, $$ } = mount();
     api.chat = fakeApi([answer(['الكشف ', 'بـ 300 ', 'جنيه.'], 'ar')]).chat;
@@ -199,7 +213,7 @@ describe('ChatWidget', () => {
 
     const reply = $$('.msg.bot').at(-1);
     expect(reply?.dir).toBe('rtl');
-    expect(reply?.firstChild?.textContent).toBe('الكشف بـ 300 جنيه.');
+    expect(reply?.firstChild?.textContent).toBe(`الكشف بـ ${LRI}300${PDI} جنيه.`);
     expect(reply?.querySelector('.sources')?.textContent).toBe('Source: prices-2026.pdf');
     // The label follows the UI language even inside a right-to-left answer.
     expect(reply?.querySelector('.sources')?.getAttribute('dir')).toBe('ltr');
