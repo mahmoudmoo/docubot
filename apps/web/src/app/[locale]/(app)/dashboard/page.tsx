@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/shell/placeholder-page';
+import { DashboardView } from '@/components/dashboard/dashboard-view';
 
 export default function Page() {
-  return <PlaceholderPage namespace="dashboard" />;
+  return <DashboardView />;
 }

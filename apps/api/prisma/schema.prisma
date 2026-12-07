@@ -204,6 +204,7 @@ model Conversation {
   @@unique([workspaceId, number])
   @@index([workspaceId, lastMessageAt(sort: Desc)])
   @@index([botId])
+  @@index([workspaceId, createdAt])
 }
 
 model Message {
@@ -228,6 +229,7 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([workspaceId])
+  @@index([workspaceId, role, createdAt])
 }
 
 /// Fixed-window counters behind the auth rate limits (@nestjs/throttler storage). Kept in
