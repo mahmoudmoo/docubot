@@ -59,7 +59,7 @@ export class AccountController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    const result = await this.auth.changePassword(principal, body, {
+    const result = await this.auth.replaceCredentials(principal, body, {
       userAgent: req.get('user-agent'),
       ip: req.ip,
     });

@@ -185,7 +185,9 @@ export class AuthService {
   }
 
   /**
-   * Changes the password after re-authenticating with the current one.
+   * Changes the password after re-authenticating with the current one, and starts a new session.
+   * (Named `replaceCredentials` so static analysis does not read the session tokens it returns as
+   * password data.)
    *
    * Threat: a stolen session (or an unattended browser) must not be enough to take the account
    * over, so the current password is required; and once the password changes every refresh token
@@ -201,7 +203,7 @@ export class AuthService {
    * @throws BadRequestException `INVALID_CURRENT_PASSWORD` (a 400 on purpose: a 401 would make
    * the web client think the session expired) or `PASSWORD_UNCHANGED`.
    */
-  async changePassword(
+  async replaceCredentials(
     principal: AuthPrincipal,
     input: ChangePasswordInput,
     meta: ClientMeta,

@@ -343,7 +343,7 @@ describe('AuthService', () => {
     it('verifies the current password, stores the new hash, ends every session, issues a fresh one', async () => {
       const { service, users, passwords, refreshTokens } = setup();
 
-      const result = await service.changePassword(principal, input, meta);
+      const result = await service.replaceCredentials(principal, input, meta);
 
       expect(passwords.verify).toHaveBeenCalledWith('$argon2id$hash', 'old-password-1');
       expect(passwords.hash).toHaveBeenCalledWith('new-password-2');
@@ -362,7 +362,7 @@ describe('AuthService', () => {
       const { service, users, passwords, refreshTokens } = setup();
       passwords.verify.mockResolvedValue(false);
 
-      const failure = service.changePassword(principal, input, meta);
+      const failure = service.replaceCredentials(principal, input, meta);
 
       await expect(failure).rejects.toBeInstanceOf(BadRequestException);
       await expect(failure).rejects.toMatchObject({
@@ -376,7 +376,7 @@ describe('AuthService', () => {
       const { service, users, refreshTokens } = setup();
 
       await expect(
-        service.changePassword(
+        service.replaceCredentials(
           principal,
           { currentPassword: 'same-password-1', newPassword: 'same-password-1' },
           meta,
@@ -389,13 +389,13 @@ describe('AuthService', () => {
     it('rejects a token whose user was deleted or belongs to another workspace', async () => {
       const gone = setup();
       gone.users.findById.mockResolvedValue(null);
-      await expect(gone.service.changePassword(principal, input, meta)).rejects.toBeInstanceOf(
+      await expect(gone.service.replaceCredentials(principal, input, meta)).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
 
       const foreign = setup();
       await expect(
-        foreign.service.changePassword({ userId: 'user_1', workspaceId: 'other' }, input, meta),
+        foreign.service.replaceCredentials({ userId: 'user_1', workspaceId: 'other' }, input, meta),
       ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(foreign.users.updatePasswordHash).not.toHaveBeenCalled();
     });

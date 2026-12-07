@@ -19,7 +19,7 @@ const result: AuthResult = {
 const principal = { userId: 'u1', workspaceId: 'w1' };
 
 function setup() {
-  const auth = { changePassword: jest.fn().mockResolvedValue(result) };
+  const auth = { replaceCredentials: jest.fn().mockResolvedValue(result) };
   const cookies = { set: jest.fn() };
   const controller = new AccountController(
     auth as unknown as AuthService,
@@ -43,7 +43,7 @@ describe('AccountController', () => {
 
     await expect(controller.changePassword(principal, body, req, res)).resolves.toBeUndefined();
 
-    expect(auth.changePassword).toHaveBeenCalledWith(principal, body, {
+    expect(auth.replaceCredentials).toHaveBeenCalledWith(principal, body, {
       userAgent: 'jest-agent',
       ip: '203.0.113.9',
     });
@@ -52,7 +52,7 @@ describe('AccountController', () => {
 
   it('changePassword: sets no cookie when the change is refused', async () => {
     const { controller, auth, cookies, req, res } = setup();
-    auth.changePassword.mockRejectedValue(new Error('wrong password'));
+    auth.replaceCredentials.mockRejectedValue(new Error('wrong password'));
 
     await expect(
       controller.changePassword(principal, new ChangePasswordDto(), req, res),
