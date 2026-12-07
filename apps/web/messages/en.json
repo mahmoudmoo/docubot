@@ -405,7 +405,74 @@
     }
   },
   "settings": {
-    "title": "Settings"
+    "title": "Settings",
+    "loading": "Loading settings",
+    "loadError": "We could not load your settings.",
+    "retry": "Try again",
+    "workspace": {
+      "title": "Workspace",
+      "nameLabel": "Company name",
+      "languageLabel": "Answer language",
+      "fallbackLabel": "When the bot can't answer",
+      "save": "Save changes",
+      "saved": "Settings saved.",
+      "saveFailed": "We couldn't save your settings. Please try again.",
+      "languages": {
+        "AUTO": "Auto — reply in the customer's language",
+        "AR": "Arabic",
+        "EN": "English"
+      },
+      "fallback": {
+        "ASK_EMAIL": "Say so and ask for the visitor's email",
+        "SAY_ONLY": "Say so only"
+      }
+    },
+    "account": {
+      "title": "Account",
+      "emailLabel": "Email",
+      "changePassword": "Change password"
+    },
+    "password": {
+      "title": "Change password",
+      "description": "Enter your current password, then choose a new one. Your other devices will be signed out.",
+      "currentLabel": "Current password",
+      "newLabel": "New password",
+      "confirmLabel": "Confirm new password",
+      "strengthLabel": "Password strength",
+      "strength": {
+        "weak": "Weak",
+        "fair": "Fair",
+        "strong": "Strong"
+      },
+      "hint": "At least 8 characters. A longer phrase mixing words, numbers and symbols is stronger.",
+      "submit": "Update password",
+      "saved": "Password updated. Your other devices were signed out.",
+      "errors": {
+        "invalidCurrent": "The current password is incorrect.",
+        "unchanged": "Choose a password different from the current one.",
+        "tooManyAttempts": "Too many attempts. Please try again in an hour.",
+        "generic": "Something went wrong. Please try again."
+      }
+    },
+    "danger": {
+      "title": "Delete workspace",
+      "description": "Removes all documents, conversations and the bot. This can't be undone.",
+      "button": "Delete workspace",
+      "dialogTitle": "Delete this workspace?",
+      "dialogDescription": "This permanently deletes your workspace, bot, documents, conversations and your account. This can't be undone.",
+      "confirmLabel": "Type <b>{phrase}</b> to confirm",
+      "confirmButton": "Delete permanently",
+      "failed": "We couldn't delete the workspace. Please try again."
+    },
+    "validation": {
+      "invalid": "Check this field.",
+      "workspaceNameTooShort": "Enter at least 2 characters.",
+      "workspaceNameTooLong": "Use at most 100 characters.",
+      "currentPasswordRequired": "Enter your current password.",
+      "passwordTooShort": "Use at least 8 characters.",
+      "passwordTooLong": "Use at most 128 characters.",
+      "passwordsDoNotMatch": "The passwords do not match."
+    }
   },
   "shell": {
     "brand": "DocuBot",

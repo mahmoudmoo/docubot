@@ -15,6 +15,7 @@ function setup(updatedCount = 1) {
     create: jest.fn().mockResolvedValue({ id: 'rt_2' }),
     findUnique: jest.fn().mockResolvedValue(null),
     updateMany: jest.fn().mockResolvedValue({ count: updatedCount }),
+    deleteMany: jest.fn().mockResolvedValue({ count: updatedCount }),
   };
   const prisma = {
     refreshToken,
@@ -84,5 +85,14 @@ describe('RefreshTokenRepository', () => {
       where: { userId: 'u1', revokedAt: null },
       data: { revokedAt: expect.any(Date) as unknown },
     });
+  });
+
+  it('deleteAllForUser: deletes (not revokes) every token of that user only', async () => {
+    const { refreshToken, repository } = setup(3);
+
+    await expect(repository.deleteAllForUser('u1')).resolves.toBe(3);
+
+    expect(refreshToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+    expect(refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });

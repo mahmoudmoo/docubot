@@ -10,7 +10,8 @@ import type { FieldError } from 'react-hook-form';
  * Each feature keeps its keys in its own `<namespace>.validation` block.
  */
 export function useFieldError(
-  namespace: 'auth.validation' | 'onboarding.validation' = 'auth.validation',
+  namespace:
+    'auth.validation' | 'onboarding.validation' | 'settings.validation' = 'auth.validation',
 ): (error: FieldError | undefined) => string | undefined {
   const t = useTranslations(namespace);
   return (error) => {

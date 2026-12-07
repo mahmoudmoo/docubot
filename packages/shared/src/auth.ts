@@ -48,6 +48,33 @@ export const LoginSchema = z.object({
 
 export type LoginInput = z.infer<typeof LoginSchema>;
 
+/**
+ * Body of `PATCH /account/password`. The current password is only checked for presence (the
+ * server verifies it); the new one follows the signup policy. Error messages are i18n keys.
+ */
+export const ChangePasswordSchema = z.object({
+  currentPassword: z
+    .string()
+    .min(1, { error: 'currentPasswordRequired' })
+    .max(PASSWORD_MAX_LENGTH, { error: 'passwordTooLong' }),
+  newPassword: z
+    .string()
+    .min(PASSWORD_MIN_LENGTH, { error: 'passwordTooShort' })
+    .max(PASSWORD_MAX_LENGTH, { error: 'passwordTooLong' }),
+});
+
+export type ChangePasswordInput = z.infer<typeof ChangePasswordSchema>;
+
+/** The change-password dialog: the API body plus a retype that never leaves the browser. */
+export const ChangePasswordFormSchema = ChangePasswordSchema.extend({
+  confirmPassword: z.string(),
+}).refine((values) => values.confirmPassword === values.newPassword, {
+  path: ['confirmPassword'],
+  error: 'passwordsDoNotMatch',
+});
+
+export type ChangePasswordFormValues = z.input<typeof ChangePasswordFormSchema>;
+
 /** The authenticated user as the API exposes it. Never contains the password hash. */
 export const AuthUserSchema = z.object({
   id: z.string().min(1),

@@ -24,6 +24,12 @@ export const ErrorCode = {
   DOCUMENT_LIMIT_REACHED: 'DOCUMENT_LIMIT_REACHED',
   /** Bot colour whose contrast against white text is below 4.5:1 (unreadable header). */
   LOW_CONTRAST: 'LOW_CONTRAST',
+  /** Change password: the current password is wrong. A 400, never a 401 (that means "session expired"). */
+  INVALID_CURRENT_PASSWORD: 'INVALID_CURRENT_PASSWORD',
+  /** Change password: the new password equals the current one. */
+  PASSWORD_UNCHANGED: 'PASSWORD_UNCHANGED',
+  /** Delete workspace: the typed confirmation does not match the workspace name. */
+  CONFIRMATION_MISMATCH: 'CONFIRMATION_MISMATCH',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 

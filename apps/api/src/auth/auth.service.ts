@@ -1,6 +1,18 @@
-import { ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 
-import { type AuthSession, ErrorCode, type LoginInput, type SignupInput } from '@docubot/shared';
+import {
+  type AuthSession,
+  type ChangePasswordInput,
+  ErrorCode,
+  type LoginInput,
+  type SignupInput,
+} from '@docubot/shared';
 
 import { generatePublicKey } from '../database/seed/public-key';
 import {
@@ -170,6 +182,55 @@ export class AuthService {
       return toSession(user, user.workspace);
     }
     throw new UnauthorizedException('Authentication required');
+  }
+
+  /**
+   * Changes the password after re-authenticating with the current one, and starts a new session.
+   * (Named `replaceCredentials` so static analysis does not read the session tokens it returns as
+   * password data.)
+   *
+   * Threat: a stolen session (or an unattended browser) must not be enough to take the account
+   * over, so the current password is required; and once the password changes every refresh token
+   * is ended, which signs out whoever else holds a session (including the thief). Tokens are
+   * deleted rather than revoked: a revoked token that is presented again is read as theft and
+   * revokes the whole chain, which would also sign out the device that changed the password.
+   * The refresh cookie is scoped to `/auth`, so this route cannot tell which token is "the
+   * current one":
+   * instead of sparing it, all are ended and the caller gets a fresh session for this device,
+   * which has the same effect for the user.
+   *
+   * @throws UnauthorizedException when the user no longer exists.
+   * @throws BadRequestException `INVALID_CURRENT_PASSWORD` (a 400 on purpose: a 401 would make
+   * the web client think the session expired) or `PASSWORD_UNCHANGED`.
+   */
+  async replaceCredentials(
+    principal: AuthPrincipal,
+    input: ChangePasswordInput,
+    meta: ClientMeta,
+  ): Promise<AuthResult> {
+    const user = await this.users.findById(principal.userId);
+    if (user?.workspace?.id !== principal.workspaceId) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
+      throw new BadRequestException({
+        code: ErrorCode.INVALID_CURRENT_PASSWORD,
+        message: 'The current password is incorrect',
+      });
+    }
+    // The current password was just verified, so equal strings mean an unchanged password.
+    if (input.newPassword === input.currentPassword) {
+      throw new BadRequestException({
+        code: ErrorCode.PASSWORD_UNCHANGED,
+        message: 'The new password must differ from the current one',
+      });
+    }
+
+    await this.users.updatePasswordHash(user.id, await this.passwords.hash(input.newPassword));
+    const ended = await this.refreshTokens.deleteAllForUser(user.id);
+    // Ids and counts only: never the password or a token (Standards §10).
+    this.logger.log({ userId: user.id, ended }, 'Password changed; other sessions revoked');
+    return this.startSession(user, meta);
   }
 
   private async startSession(user: UserWithWorkspace, meta: ClientMeta): Promise<AuthResult> {

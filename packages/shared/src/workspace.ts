@@ -108,3 +108,13 @@ export const WorkspaceSchema = AuthWorkspaceSchema.extend({
 });
 
 export type Workspace = z.infer<typeof WorkspaceSchema>;
+
+/**
+ * Body of `DELETE /workspace`: the workspace name typed by the owner. Compared exactly (no
+ * trimming or case folding) by the service, so a stray keystroke can never delete a workspace.
+ */
+export const DeleteWorkspaceSchema = z.object({
+  confirmName: z.string().min(1, { error: 'confirmNameRequired' }).max(254),
+});
+
+export type DeleteWorkspaceInput = z.infer<typeof DeleteWorkspaceSchema>;

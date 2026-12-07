@@ -32,3 +32,8 @@ export function updateOnboarding(
 ): Promise<Workspace> {
   return workspace(api.request('/workspace/onboarding', patch(input)));
 }
+
+/** `DELETE /workspace`: irreversible. The API clears the session cookies on success. */
+export async function deleteWorkspace(api: ApiClient, confirmName: string): Promise<void> {
+  await api.request('/workspace', { method: 'DELETE', body: JSON.stringify({ confirmName }) });
+}

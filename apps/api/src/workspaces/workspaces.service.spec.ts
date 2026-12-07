@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 
 import { UpdateWorkspaceSchema } from '@docubot/shared';
 
+import { type UsersRepository } from '../users/users.repository';
 import { type WorkspaceRecord, type WorkspacesRepository } from './workspaces.repository';
 import { WorkspacesService } from './workspaces.service';
 
@@ -22,14 +23,24 @@ function setup(initial: WorkspaceRecord | null = record()) {
     update: jest.fn().mockResolvedValue(initial),
     moveStep: jest.fn().mockResolvedValue(true),
     markCompleted: jest.fn().mockResolvedValue(undefined),
+    deleteWithOwner: jest.fn().mockResolvedValue(true),
   };
+  const users = { findById: jest.fn().mockResolvedValue({ email: 'owner@clinic.example' }) };
   return {
     repository,
-    service: new WorkspacesService(repository as unknown as WorkspacesRepository),
+    users,
+    service: new WorkspacesService(
+      repository as unknown as WorkspacesRepository,
+      users as unknown as UsersRepository,
+    ),
   };
 }
 
 describe('WorkspacesService', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation();
+  });
+
   describe('get', () => {
     it('returns the workspace with an ISO completion date', async () => {
       const done = new Date('2026-12-01T10:00:00.000Z');
@@ -140,6 +151,56 @@ describe('WorkspacesService', () => {
     it('throws NotFound for an unknown workspace', async () => {
       const { service } = setup(null);
       await expect(service.updateOnboarding('w1', { step: 2 })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('delete', () => {
+    const principal = { userId: 'u1', workspaceId: 'w1' };
+
+    it('deletes the workspace and its owner when the typed name matches exactly', async () => {
+      const { service, repository } = setup();
+      await expect(service.delete(principal, 'Smile Care')).resolves.toBeUndefined();
+      expect(repository.deleteWithOwner).toHaveBeenCalledWith('w1', 'u1');
+    });
+
+    it.each(['smile care', 'Smile Care ', ' Smile Care', 'Smile', ''])(
+      'refuses %j and deletes nothing',
+      async (typed) => {
+        const { service, repository } = setup();
+        await expect(service.delete(principal, typed)).rejects.toMatchObject({
+          response: { code: 'CONFIRMATION_MISMATCH' },
+        });
+        expect(repository.deleteWithOwner).not.toHaveBeenCalled();
+      },
+    );
+
+    it('asks for the owner email when the workspace has no name', async () => {
+      const { service, repository } = setup(record({ name: null }));
+      await expect(service.delete(principal, 'Smile Care')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await service.delete(principal, 'owner@clinic.example');
+      expect(repository.deleteWithOwner).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses when the nameless workspace has no owner row either', async () => {
+      const { service, users, repository } = setup(record({ name: null }));
+      users.findById.mockResolvedValue(null);
+      await expect(service.delete(principal, 'anything')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(repository.deleteWithOwner).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFound for an unknown workspace, or one deleted in between', async () => {
+      await expect(setup(null).service.delete(principal, 'x')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      const { service, repository } = setup();
+      repository.deleteWithOwner.mockResolvedValue(false);
+      await expect(service.delete(principal, 'Smile Care')).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BusinessDetailsSchema,
+  DeleteWorkspaceSchema,
   normalizeWebsite,
   OnboardingProgressSchema,
   UpdateWorkspaceSchema,
@@ -117,5 +118,18 @@ describe('WorkspaceSchema', () => {
       onboardingCompletedAt: null,
     };
     expect(WorkspaceSchema.parse({ ...workspace, ownerId: 'u1' })).toEqual(workspace);
+  });
+});
+
+describe('DeleteWorkspaceSchema', () => {
+  it('keeps the typed name exactly as given (no trimming: the match is exact)', () => {
+    expect(DeleteWorkspaceSchema.parse({ confirmName: ' Smile Care ' })).toEqual({
+      confirmName: ' Smile Care ',
+    });
+  });
+
+  it('requires a non-empty confirmation', () => {
+    const result = DeleteWorkspaceSchema.safeParse({ confirmName: '' });
+    expect(result.error?.issues[0]?.message).toBe('confirmNameRequired');
   });
 });

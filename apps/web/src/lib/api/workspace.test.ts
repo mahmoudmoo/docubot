@@ -6,7 +6,7 @@ import { server } from '@/test/msw/server';
 import { freshWorkspace } from '@/test/msw/workspace-handlers';
 
 import { createApiClient } from './client';
-import { fetchWorkspace, updateOnboarding, updateWorkspace } from './workspace';
+import { deleteWorkspace, fetchWorkspace, updateOnboarding, updateWorkspace } from './workspace';
 
 const api = createApiClient();
 
@@ -47,5 +47,19 @@ describe('workspace API', () => {
   it('rejects a response that breaks the contract', async () => {
     server.use(http.get(apiUrl('/workspace'), () => HttpResponse.json({ id: 'w1' })));
     await expect(fetchWorkspace(api)).rejects.toThrow();
+  });
+
+  it('deletes with DELETE /workspace and the typed confirmation', async () => {
+    let seen: { method: string; body: unknown } | undefined;
+    server.use(
+      http.delete(apiUrl('/workspace'), async ({ request }) => {
+        seen = { method: request.method, body: await request.json() };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(deleteWorkspace(api, 'Smile Care')).resolves.toBeUndefined();
+
+    expect(seen).toEqual({ method: 'DELETE', body: { confirmName: 'Smile Care' } });
   });
 });

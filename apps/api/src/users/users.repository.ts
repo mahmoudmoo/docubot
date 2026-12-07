@@ -56,6 +56,11 @@ export class UsersRepository {
     return this.prisma.user.findUnique({ where: { id }, select: SELECT });
   }
 
+  /** Stores a new password hash (already hashed by `PasswordHasher`). */
+  async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { passwordHash } });
+  }
+
   /**
    * Creates the user, their workspace (onboarding step 1) and their bot in one transaction, so a
    * failure can never leave a user without a workspace (every tenant query needs one).

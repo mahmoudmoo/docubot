@@ -42,6 +42,6 @@ const ONE_MINUTE_MS = 60_000;
     { provide: APP_GUARD, useClass: OriginGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
-  exports: [TokenService, AuthCookies],
+  exports: [AuthService, TokenService, AuthCookies],
 })
 export class AuthModule {}
