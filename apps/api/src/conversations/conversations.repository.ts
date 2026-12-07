@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import type { ConversationFilter } from '@docubot/shared';
+import type { ConversationCounts, ConversationFilter } from '@docubot/shared';
 
 import { PrismaService } from '../database/prisma.service';
 
@@ -110,6 +110,16 @@ export class ConversationsRepository {
       ...row,
       firstQuestion: messages[0]?.content ?? '',
     }));
+  }
+
+  /** Number of conversations behind each filter chip, for the workspace. */
+  async counts(workspaceId: string): Promise<ConversationCounts> {
+    const [all, unanswered, negative] = await Promise.all([
+      this.prisma.conversation.count({ where: { workspaceId } }),
+      this.prisma.conversation.count({ where: { workspaceId, status: 'UNANSWERED' } }),
+      this.prisma.conversation.count({ where: { workspaceId, hasNegativeFeedback: true } }),
+    ]);
+    return { all, unanswered, negative };
   }
 
   /** A conversation of the workspace with all its messages (oldest first), or `null`. */

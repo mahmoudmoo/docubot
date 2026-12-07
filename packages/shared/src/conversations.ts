@@ -55,6 +55,14 @@ export const ConversationListSchema = z.object({
 });
 export type ConversationList = z.infer<typeof ConversationListSchema>;
 
+/** Response of `GET /conversations/counts`: how many conversations each filter chip would list. */
+export const ConversationCountsSchema = z.object({
+  all: z.number().int().nonnegative(),
+  unanswered: z.number().int().nonnegative(),
+  negative: z.number().int().nonnegative(),
+});
+export type ConversationCounts = z.infer<typeof ConversationCountsSchema>;
+
 export const ConversationMessageSchema = z.object({
   id: z.string().min(1),
   conversationId: z.string().min(1),

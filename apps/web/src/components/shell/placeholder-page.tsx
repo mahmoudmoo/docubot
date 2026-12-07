@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 export function PlaceholderPage({
   namespace,
 }: {
-  namespace: 'dashboard' | 'kb' | 'playground' | 'conversations' | 'widget' | 'settings';
+  namespace: 'dashboard' | 'kb' | 'playground' | 'widget' | 'settings';
 }) {
   const t = useTranslations(namespace);
   const shell = useTranslations('shell');

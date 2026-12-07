@@ -42,6 +42,28 @@ describe('ConversationsRepository', () => {
     expect(rows.map((r) => r.firstQuestion)).toEqual(['hi', '']);
   });
 
+  it('counts the workspace conversations per filter', async () => {
+    const count = jest
+      .fn()
+      .mockResolvedValueOnce(7)
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(2);
+    const repository = new ConversationsRepository({
+      conversation: { count },
+    } as unknown as PrismaService);
+
+    await expect(repository.counts('ws-1')).resolves.toEqual({
+      all: 7,
+      unanswered: 3,
+      negative: 2,
+    });
+    expect(count.mock.calls).toEqual([
+      [{ where: { workspaceId: 'ws-1' } }],
+      [{ where: { workspaceId: 'ws-1', status: 'UNANSWERED' } }],
+      [{ where: { workspaceId: 'ws-1', hasNegativeFeedback: true } }],
+    ]);
+  });
+
   it('finds a conversation by id and workspace, taking the first USER message as question', async () => {
     const findFirst = jest
       .fn()

@@ -31,7 +31,7 @@ const message = (overrides: Partial<MessageRecord> = {}): MessageRecord => ({
 });
 
 function setup() {
-  const conversations = { list: jest.fn(), findWithMessages: jest.fn() };
+  const conversations = { list: jest.fn(), counts: jest.fn(), findWithMessages: jest.fn() };
   const messages = { findRef: jest.fn(), setFeedback: jest.fn() };
   const service = new ConversationsService(conversations as never, messages as never);
   return { conversations, messages, service };
@@ -148,5 +148,15 @@ describe('ConversationsService.setFeedback', () => {
 
     await expect(service.setFeedback('ws-1', 'm1', 'UP')).rejects.toThrow(BadRequestException);
     expect(messages.setFeedback).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConversationsService.counts', () => {
+  it('returns the repository counts of the workspace', async () => {
+    const { conversations, service } = setup();
+    conversations.counts.mockResolvedValue({ all: 5, unanswered: 2, negative: 1 });
+
+    await expect(service.counts('ws-1')).resolves.toEqual({ all: 5, unanswered: 2, negative: 1 });
+    expect(conversations.counts).toHaveBeenCalledWith('ws-1');
   });
 });
