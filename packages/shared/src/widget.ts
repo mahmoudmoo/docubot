@@ -13,6 +13,9 @@ export const WIDGET_VISITOR_PER_DAY = 200;
 /** Default messages per bot per day; the API reads the real value from `WIDGET_BOT_DAILY_LIMIT`. */
 export const WIDGET_BOT_PER_DAY_DEFAULT = 2000;
 
+/** Lead emails a visitor may send per bot per hour (`POST …/conversations/:id/lead`). */
+export const WIDGET_LEADS_PER_HOUR = 5;
+
 /** Error codes only the public widget API returns. */
 export const WidgetErrorCode = {
   /** The page's `Origin` is missing or not in the bot's allowed domains. */
@@ -49,6 +52,33 @@ export const WidgetFeedbackResponseSchema = z.object({
   feedback: FeedbackSchema,
 });
 export type WidgetFeedbackResponse = z.infer<typeof WidgetFeedbackResponseSchema>;
+
+/** Longest email address (RFC 5321 path limit). */
+export const LEAD_EMAIL_MAX_LENGTH = 254;
+
+/**
+ * A visitor's email for the lead hand-off. Trimmed and lower-cased so the owner sees one
+ * spelling, then checked with Zod's pragmatic (RFC-ish) email rule.
+ */
+export const LeadEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: 'Invalid email' }).max(LEAD_EMAIL_MAX_LENGTH));
+
+/** Body of `POST /public/bots/:publicKey/conversations/:conversationId/lead`. */
+export const WidgetLeadRequestSchema = z.object({
+  visitorId: VisitorIdSchema,
+  email: LeadEmailSchema,
+});
+export type WidgetLeadRequest = z.infer<typeof WidgetLeadRequestSchema>;
+
+/** Response of the lead endpoint. The email is not echoed back: the visitor already has it. */
+export const WidgetLeadResponseSchema = z.strictObject({
+  conversationId: z.string(),
+  saved: z.literal(true),
+});
+export type WidgetLeadResponse = z.infer<typeof WidgetLeadResponseSchema>;
 
 /** Widget UI language preference of the workspace (`auto` = follow the page / visitor). */
 export const WidgetLanguageSchema = z.enum(['auto', 'en', 'ar']);

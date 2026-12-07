@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { WidgetChatRequestSchema, WidgetConfigSchema, WidgetFeedbackRequestSchema } from './widget';
+import {
+  WidgetChatRequestSchema,
+  WidgetConfigSchema,
+  WidgetFeedbackRequestSchema,
+  WidgetLeadRequestSchema,
+  WidgetLeadResponseSchema,
+} from './widget';
 
 const VISITOR = '0b6f0a7e-3f1c-4c8e-9a51-2c1d8f0e4b7a';
 
@@ -59,5 +65,38 @@ describe('WidgetConfigSchema', () => {
       false,
     );
     expect(WidgetConfigSchema.safeParse({ ...config, workspaceId: 'ws_1' }).success).toBe(false);
+  });
+});
+
+describe('WidgetLeadRequestSchema', () => {
+  it('trims and lower-cases the email', () => {
+    expect(
+      WidgetLeadRequestSchema.parse({ visitorId: VISITOR, email: '  Visitor@Example.COM ' }),
+    ).toEqual({ visitorId: VISITOR, email: 'visitor@example.com' });
+  });
+
+  it.each([
+    ['no @', 'visitor.example.com'],
+    ['no domain', 'visitor@'],
+    ['spaces inside', 'vis itor@example.com'],
+    ['an empty string', '   '],
+    ['an address over 254 characters', `${'a'.repeat(64)}@${'b'.repeat(186)}.com`],
+  ])('rejects %s', (_label, email) => {
+    expect(WidgetLeadRequestSchema.safeParse({ visitorId: VISITOR, email }).success).toBe(false);
+  });
+
+  it('rejects a non-UUID visitor', () => {
+    expect(
+      WidgetLeadRequestSchema.safeParse({ visitorId: 'x', email: 'a@example.com' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('WidgetLeadResponseSchema', () => {
+  it('never carries the email back', () => {
+    expect(
+      WidgetLeadResponseSchema.safeParse({ conversationId: 'c1', saved: true, email: 'a@b.co' })
+        .success,
+    ).toBe(false);
   });
 });

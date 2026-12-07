@@ -88,6 +88,22 @@ button { cursor: pointer; }
   margin-block-start: 6px; padding: 4px 10px; border: 1px solid currentColor;
   border-radius: 8px; background: transparent;
 }
+.lead { display: flex; flex-direction: column; gap: 6px; margin-block-start: 8px; white-space: normal; }
+.lead label { font-size: 12px; color: var(--db-muted); }
+.lead-input {
+  width: 100%; height: 40px; padding: 0 12px;
+  border: 1px solid var(--db-border); border-radius: 10px; background: #fff; text-align: start;
+}
+.lead-input:focus { border-color: var(--db-accent); outline: none; box-shadow: 0 0 0 2px rgb(79 70 229 / 0.25); }
+.lead-input[aria-invalid="true"] { border-color: #DC2626; }
+.lead-error { margin: 0; font-size: 12px; color: #B91C1C; }
+.lead-error[hidden] { display: none; }
+.lead-send {
+  height: 40px; border: 0; border-radius: 10px;
+  background: var(--db-accent); color: #fff; font-weight: 600;
+}
+.lead-send:disabled { opacity: 0.6; cursor: default; }
+.lead-done { margin: 8px 0 0; font-weight: 600; white-space: normal; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
 .chips[hidden] { display: none; }
 .chip {

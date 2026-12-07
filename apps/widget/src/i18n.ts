@@ -17,6 +17,10 @@ const en = {
   retry: 'Retry',
   rateLimited: "You're sending messages too quickly. Please wait {seconds} seconds and try again.",
   suggestions: 'Suggested questions',
+  leadLabel: 'Your email',
+  leadSend: 'Send',
+  leadInvalid: 'Please enter a valid email.',
+  leadThanks: 'Thanks! The team will contact you.',
 };
 
 export type Messages = typeof en;
@@ -38,6 +42,10 @@ const ar: Messages = {
   retry: 'إعادة المحاولة',
   rateLimited: 'أنت ترسل رسائل بسرعة كبيرة. انتظر {seconds} ثانية ثم حاول مرة أخرى.',
   suggestions: 'أسئلة مقترحة',
+  leadLabel: 'إيميلك',
+  leadSend: 'ابعت',
+  leadInvalid: 'اكتب إيميل صحيح.',
+  leadThanks: 'تمام! الفريق هيتواصل معاك.',
 };
 
 /** UI strings of a language. */

@@ -77,11 +77,21 @@ All routes are under `/public/bots/:publicKey` on the API (through the web proxy
 | GET     | `/config`                       | —                                         | `{ name, businessName, welcomeMessage, color, suggestedQuestions, language }`            |
 | POST    | `/chat`                         | `{ visitorId, conversationId?, message }` | SSE: `meta`, `token`…, `sources`, `done` \| `error` (same as the Playground, no `debug`) |
 | PATCH   | `/messages/:messageId/feedback` | `{ visitorId, feedback: UP\|DOWN\|NONE }` | `{ messageId, feedback }`                                                                |
+| POST    | `/conversations/:id/lead`       | `{ visitorId, email }`                    | `{ conversationId, saved: true }` (DOC-18; the email is not echoed back)                 |
 | OPTIONS | each of the above               | —                                         | 204 preflight for allowed origins                                                        |
 
 Errors use the standard envelope `{ error: { code, message, requestId } }`: 404 `NOT_FOUND` (unknown or rotated
 key, or a conversation/message that is not the visitor's), 403 `ORIGIN_NOT_ALLOWED`, 400 validation, 413
-`PAYLOAD_TOO_LARGE`, 429 `RATE_LIMITED` with `Retry-After`.
+`PAYLOAD_TOO_LARGE`, 409 `CONFLICT` (lead on an answered conversation, or the workspace's fallback mode is
+`SAY_ONLY`), 429 `RATE_LIMITED` with `Retry-After`.
+
+### Lead hand-off (DOC-18)
+
+When an answer is a fallback and `done` carries `askEmail: true` (workspace `fallbackMode = ASK_EMAIL`), the
+widget renders an inline email form under that message — labels in the language of the fallback message, the
+input always `dir=ltr` — once per conversation. The email (trimmed, lower-cased, ≤ 254 chars) is stored on
+`Conversation.leadEmail` and returned to the owner by `GET /conversations` and `GET /conversations/:id`; sending
+again replaces it (idempotent). Limit: 5 per hour per visitor of a bot. `email`/`leadEmail` are redacted from logs.
 
 `businessName` is the workspace name (falls back to the bot name); it is shown in the header and is already
 public on the customer's own site. Nothing else about the workspace or owner is exposed (`WidgetConfigSchema`

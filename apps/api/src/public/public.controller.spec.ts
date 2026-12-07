@@ -7,7 +7,7 @@ import { type ChatEvent } from '@docubot/shared';
 import { serializeSseEvent } from '../chat/sse';
 import { PublicController } from './public.controller';
 
-import type { WidgetChatDto, WidgetFeedbackDto } from './dto/widget.dto';
+import type { WidgetChatDto, WidgetFeedbackDto, WidgetLeadDto } from './dto/widget.dto';
 import type { WidgetBot } from './public.repository';
 import type { PublicService } from './public.service';
 import type { Response } from 'express';
@@ -50,6 +50,7 @@ function setup() {
     config: jest.fn().mockReturnValue({ name: 'Smile Assistant' }),
     chat: jest.fn(),
     feedback: jest.fn().mockResolvedValue({ messageId: 'm1', feedback: 'UP' }),
+    saveLead: jest.fn().mockResolvedValue({ conversationId: 'c1', saved: true }),
   };
   return { service, controller: new PublicController(service as unknown as PublicService) };
 }
@@ -108,5 +109,18 @@ describe('PublicController', () => {
       feedback: 'UP',
     });
     expect(service.feedback).toHaveBeenCalledWith(bot, 'm1', body);
+  });
+
+  it('saves a lead', async () => {
+    const { controller, service } = setup();
+    const body: WidgetLeadDto = Object.assign(Object.create(null) as WidgetLeadDto, {
+      visitorId: VISITOR,
+      email: 'visitor@example.com',
+    });
+    await expect(controller.lead(bot, 'c1', body)).resolves.toEqual({
+      conversationId: 'c1',
+      saved: true,
+    });
+    expect(service.saveLead).toHaveBeenCalledWith(bot, 'c1', body);
   });
 });

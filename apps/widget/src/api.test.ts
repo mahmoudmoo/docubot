@@ -93,4 +93,20 @@ describe('WidgetApi', () => {
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body as string)).toEqual({ visitorId: VISITOR, feedback: 'UP' });
   });
+
+  it('sends a lead email for a conversation, without cookies', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(Response.json({ conversationId: 'c1', saved: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    await api.lead('c1', VISITOR, 'visitor@example.com');
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/public/bots/${KEY}/conversations/c1/lead`);
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('omit');
+    expect(JSON.parse(init.body as string)).toEqual({
+      visitorId: VISITOR,
+      email: 'visitor@example.com',
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
 import {
   ErrorCode,
@@ -7,6 +7,8 @@ import {
   type WidgetFeedbackRequest,
   type WidgetFeedbackResponse,
   type WidgetLanguage,
+  type WidgetLeadRequest,
+  type WidgetLeadResponse,
 } from '@docubot/shared';
 
 import { ChatEngine, type ChatStream } from '../chat/chat.engine';
@@ -92,6 +94,44 @@ export class PublicService {
       debug: false,
       signal,
     });
+  }
+
+  /**
+   * Saves the visitor's email on a conversation the bot could not answer (lead hand-off), so the
+   * business can follow up. Calling it again simply overwrites the email (idempotent).
+   *
+   * Security: only the visitor who started the conversation may attach an email (404 otherwise,
+   * without revealing whether it exists), and only when the bot actually asked for one — an
+   * answered conversation or a workspace in `SAY_ONLY` mode is a 409, so the endpoint cannot be
+   * used to drop arbitrary emails into the owner's inbox. The email itself is never logged
+   * (`email`/`leadEmail` are redacted) and is never returned to any visitor.
+   *
+   * @throws NotFoundException when the conversation is not the visitor's.
+   * @throws ConflictException when the conversation was answered or lead capture is off.
+   */
+  async saveLead(
+    bot: WidgetBot,
+    conversationId: string,
+    body: WidgetLeadRequest,
+  ): Promise<WidgetLeadResponse> {
+    const target = await this.repository.findLeadTarget(bot, conversationId, body.visitorId);
+    if (!target) {
+      throw notFound('Conversation');
+    }
+    if (target.status !== 'UNANSWERED') {
+      throw new ConflictException({
+        code: ErrorCode.CONFLICT,
+        message: 'This conversation was answered; no follow-up is needed',
+      });
+    }
+    if (target.fallbackMode !== 'ASK_EMAIL') {
+      throw new ConflictException({
+        code: ErrorCode.CONFLICT,
+        message: 'This bot does not collect emails',
+      });
+    }
+    await this.repository.setLeadEmail(bot, target.id, body.email);
+    return { conversationId: target.id, saved: true };
   }
 
   /**

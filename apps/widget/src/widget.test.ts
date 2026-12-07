@@ -47,6 +47,7 @@ function fakeApi(replies: (ChatEvent[] | Error)[]) {
       })();
     },
     feedback: vi.fn().mockResolvedValue(undefined),
+    lead: vi.fn().mockResolvedValue(undefined),
   };
   return api;
 }
@@ -386,5 +387,123 @@ describe('ChatWidget', () => {
     await widget.send('<script>alert(1)</script>');
     expect(widget.shadow.querySelector('img, script, b')).toBeNull();
     expect($$('.msg.user')[0]?.textContent).toBe('<script>alert(1)</script>');
+  });
+});
+
+describe('ChatWidget lead form', () => {
+  const FALLBACK_AR = 'مش لاقي المعلومة دي في ملفات العيادة. سيب إيميلك والفريق هيرد عليك.';
+  const FALLBACK_EN =
+    "I couldn't find this in the clinic's documents. Leave your email and the team will get back to you.";
+
+  function fallback(text: string, askEmail = true): ChatEvent[] {
+    return [
+      {
+        event: 'meta',
+        data: { conversationId: 'conv1', language: text === FALLBACK_AR ? 'ar' : 'en' },
+      },
+      { event: 'token', data: { text } },
+      { event: 'sources', data: [] },
+      { event: 'done', data: { messageId: 'msg9', fallback: true, askEmail } },
+    ];
+  }
+
+  async function ask(replies: ChatEvent[][], overrides: Partial<WidgetOptions> = {}) {
+    const mounted = mount(overrides);
+    mounted.api.chat = fakeApi(replies).chat;
+    for (let i = 0; i < replies.length; i++) {
+      await mounted.widget.send(`question ${String(i)}`);
+    }
+    return mounted;
+  }
+
+  const submit = (form: HTMLElement) => {
+    (form as HTMLFormElement).requestSubmit();
+  };
+
+  it('offers an Arabic email form under an Arabic fallback, even in an English widget', async () => {
+    const { $ } = await ask([fallback(FALLBACK_AR)]);
+
+    const form = $('.msg.bot:last-child form.lead');
+    expect(form.getAttribute('dir')).toBe('rtl');
+    expect(form.querySelector('label')?.textContent).toBe('إيميلك');
+    expect(form.querySelector('button')?.textContent).toBe('ابعت');
+    const input = $('.lead-input') as HTMLInputElement;
+    expect(input.type).toBe('email');
+    expect(input.dir).toBe('ltr');
+    expect(input.getAttribute('autocomplete')).toBe('email');
+    expect(input.labels?.[0]?.textContent).toBe('إيميلك');
+    // The form sits between the answer text and the rating buttons.
+    expect(form.nextElementSibling?.classList.contains('meta')).toBe(true);
+  });
+
+  it('labels the form in English under an English fallback', async () => {
+    const { $ } = await ask([fallback(FALLBACK_EN)], { language: 'ar' });
+    expect($('form.lead label').textContent).toBe('Your email');
+    expect($('form.lead button').textContent).toBe('Send');
+    expect($('form.lead').getAttribute('dir')).toBe('ltr');
+  });
+
+  it('shows no form for normal answers or when the workspace only says sorry', async () => {
+    const { widget } = await ask([answer(['9 to 5.'], 'en'), fallback(FALLBACK_EN, false)]);
+    expect(widget.shadow.querySelector('form.lead')).toBeNull();
+  });
+
+  it('validates the email inline without calling the API', async () => {
+    const { $, api } = await ask([fallback(FALLBACK_EN)]);
+    const input = $('.lead-input') as HTMLInputElement;
+
+    input.value = 'not-an-email';
+    submit($('form.lead'));
+
+    expect(api.lead).not.toHaveBeenCalled();
+    expect($('.lead-error').hidden).toBe(false);
+    expect($('.lead-error').textContent).toBe('Please enter a valid email.');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+
+    input.dispatchEvent(new Event('input'));
+    expect($('.lead-error').hidden).toBe(true);
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('sends the email and replaces the form with the confirmation, kept across reloads', async () => {
+    const { $, api, widget } = await ask([fallback(FALLBACK_AR)]);
+    ($('.lead-input') as HTMLInputElement).value = ' visitor@example.com ';
+
+    submit($('form.lead'));
+    expect(($('.lead-send') as HTMLButtonElement).disabled).toBe(true);
+    await flush();
+
+    expect(api.lead).toHaveBeenCalledWith('conv1', expect.any(String), 'visitor@example.com');
+    expect(widget.shadow.querySelector('form.lead')).toBeNull();
+    expect($('.lead-done').textContent).toBe('تمام! الفريق هيتواصل معاك.');
+    expect($('[aria-live="polite"]').textContent).toBe('تمام! الفريق هيتواصل معاك.');
+
+    widget.destroy();
+    const again = mount();
+    expect(again.widget.shadow.querySelector('form.lead')).toBeNull();
+    expect(again.$('.lead-done').textContent).toBe('تمام! الفريق هيتواصل معاك.');
+  });
+
+  it('offers one form per conversation', async () => {
+    const { $$ } = await ask([fallback(FALLBACK_EN), fallback(FALLBACK_EN)]);
+    expect($$('form.lead')).toHaveLength(1);
+  });
+
+  it.each([
+    [new ApiError(429, 30), 'Please wait 30 seconds'],
+    [new ApiError(429), 'Please wait 60 seconds'],
+    [new ApiError(400), 'Please enter a valid email.'],
+    [new ApiError(409), 'Something went wrong. Please try again.'],
+    [new Error('offline'), 'Something went wrong. Please try again.'],
+  ])('keeps the form and explains a failed send (%s)', async (failure, message) => {
+    const { $, api } = await ask([fallback(FALLBACK_EN)]);
+    vi.mocked(api.lead).mockRejectedValueOnce(failure);
+    ($('.lead-input') as HTMLInputElement).value = 'visitor@example.com';
+
+    submit($('form.lead'));
+    await flush();
+
+    expect($('.lead-error').textContent).toContain(message);
+    expect(($('.lead-send') as HTMLButtonElement).disabled).toBe(false);
   });
 });

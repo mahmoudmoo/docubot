@@ -31,7 +31,7 @@ export interface RateLimitRule {
   ttlMs: number;
 }
 
-const hashKey = (parts: readonly string[]): string =>
+export const hashKey = (parts: readonly string[]): string =>
   createHash('sha256').update(parts.join('|')).digest('hex');
 
 /**
@@ -63,25 +63,25 @@ export function widgetRateLimitRules(
 }
 
 /**
- * Rate limits of `POST /public/bots/:publicKey/chat` (every answer costs AI tokens): 20/min and
- * 200/day per visitor + IP, and `WIDGET_BOT_DAILY_LIMIT` per bot. Counters live in Postgres
- * (`RateLimitRepository`, fixed windows) because serverless instances share no memory.
+ * Shared mechanics of the public widget rate limits: read the visitor id from the body, count one
+ * hit in every window of `rules()` (in order) and answer 429 with `Retry-After` at the first
+ * window over its limit. Counters live in Postgres (`RateLimitRepository`, fixed windows)
+ * because serverless instances share no memory.
  *
  * Runs after `BotOriginGuard`. A body without a valid visitor id is left to the validation pipe
- * (400), which runs next and never reaches the AI.
+ * (400), which runs next and does no work.
  *
- * @throws HttpException (429 `RATE_LIMITED`) with `Retry-After` in seconds.
+ * `@Injectable()` here so subclasses without their own constructor inherit its DI metadata.
  */
 @Injectable()
-export class WidgetRateLimitGuard implements CanActivate {
-  private readonly botPerDay: number;
+export abstract class VisitorRateLimitGuard implements CanActivate {
+  constructor(private readonly limits: RateLimitRepository) {}
 
-  constructor(
-    private readonly limits: RateLimitRepository,
-    config: AppConfigService,
-  ) {
-    this.botPerDay = config.get('WIDGET_BOT_DAILY_LIMIT');
-  }
+  /** The windows one request counts against, in check order. */
+  protected abstract rules(botId: string, visitorId: string, ip: string): RateLimitRule[];
+
+  /** Human-readable 429 message (clients branch on the `RATE_LIMITED` code). */
+  protected abstract readonly limitMessage: string;
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
@@ -89,7 +89,7 @@ export class WidgetRateLimitGuard implements CanActivate {
     const bot = req.widgetBot;
     if (!bot) {
       // Wiring error: this guard must come after BotOriginGuard. Fail closed.
-      throw new Error('WidgetRateLimitGuard needs BotOriginGuard first');
+      throw new Error(`${this.constructor.name} needs BotOriginGuard first`);
     }
     const body = req.body as { visitorId?: unknown } | undefined;
     const visitor = VisitorIdSchema.safeParse(body?.visitorId);
@@ -97,18 +97,38 @@ export class WidgetRateLimitGuard implements CanActivate {
       return true;
     }
 
-    const rules = widgetRateLimitRules(bot.id, visitor.data, req.ip ?? 'unknown', this.botPerDay);
-    for (const rule of rules) {
+    for (const rule of this.rules(bot.id, visitor.data, req.ip ?? 'unknown')) {
       const { hits, expiresAt } = await this.limits.hit(rule.key, rule.ttlMs);
       if (hits > rule.limit) {
         const seconds = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
         http.getResponse<Response>().setHeader('Retry-After', String(seconds));
         throw new HttpException(
-          { code: ErrorCode.RATE_LIMITED, message: 'Too many messages. Please try again later.' },
+          { code: ErrorCode.RATE_LIMITED, message: this.limitMessage },
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
     }
     return true;
+  }
+}
+
+/**
+ * Rate limits of `POST /public/bots/:publicKey/chat` (every answer costs AI tokens): 20/min and
+ * 200/day per visitor + IP, and `WIDGET_BOT_DAILY_LIMIT` per bot.
+ *
+ * @throws HttpException (429 `RATE_LIMITED`) with `Retry-After` in seconds.
+ */
+@Injectable()
+export class WidgetRateLimitGuard extends VisitorRateLimitGuard {
+  protected readonly limitMessage = 'Too many messages. Please try again later.';
+  private readonly botPerDay: number;
+
+  constructor(limits: RateLimitRepository, config: AppConfigService) {
+    super(limits);
+    this.botPerDay = config.get('WIDGET_BOT_DAILY_LIMIT');
+  }
+
+  protected rules(botId: string, visitorId: string, ip: string): RateLimitRule[] {
+    return widgetRateLimitRules(botId, visitorId, ip, this.botPerDay);
   }
 }

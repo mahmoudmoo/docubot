@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import { WidgetConfigSchema } from '@docubot/shared';
 
@@ -28,6 +28,10 @@ function setup() {
     findBotByPublicKey: jest.fn().mockResolvedValue(bot),
     visitorOwnsConversation: jest.fn().mockResolvedValue(true),
     visitorOwnsMessage: jest.fn().mockResolvedValue(true),
+    findLeadTarget: jest
+      .fn()
+      .mockResolvedValue({ id: 'c1', status: 'UNANSWERED', fallbackMode: 'ASK_EMAIL' }),
+    setLeadEmail: jest.fn().mockResolvedValue(undefined),
   };
   const stream = { conversationId: 'c1', language: 'en', events: [] };
   const engine = { answer: jest.fn().mockResolvedValue(stream) };
@@ -140,6 +144,48 @@ describe('PublicService', () => {
         service.feedback(bot, 'm1', { visitorId: VISITOR, feedback: 'DOWN' }),
       ).rejects.toThrow(NotFoundException);
       expect(conversations.setFeedback).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('saveLead', () => {
+    const body = { visitorId: VISITOR, email: 'visitor@example.com' };
+
+    it("saves the email on the visitor's unanswered conversation without echoing it", async () => {
+      const { service, repository } = setup();
+      const result = await service.saveLead(bot, 'c1', body);
+      expect(result).toEqual({ conversationId: 'c1', saved: true });
+      expect(JSON.stringify(result)).not.toContain('visitor@example.com');
+      expect(repository.findLeadTarget).toHaveBeenCalledWith(bot, 'c1', VISITOR);
+      expect(repository.setLeadEmail).toHaveBeenCalledWith(bot, 'c1', 'visitor@example.com');
+    });
+
+    it("404s a conversation that is not the visitor's", async () => {
+      const { service, repository } = setup();
+      repository.findLeadTarget.mockResolvedValue(null);
+      await expect(service.saveLead(bot, 'c9', body)).rejects.toThrow(NotFoundException);
+      expect(repository.setLeadEmail).not.toHaveBeenCalled();
+    });
+
+    it('409s an answered conversation', async () => {
+      const { service, repository } = setup();
+      repository.findLeadTarget.mockResolvedValue({
+        id: 'c1',
+        status: 'ANSWERED',
+        fallbackMode: 'ASK_EMAIL',
+      });
+      await expect(service.saveLead(bot, 'c1', body)).rejects.toThrow(ConflictException);
+      expect(repository.setLeadEmail).not.toHaveBeenCalled();
+    });
+
+    it('409s when the workspace does not collect emails (SAY_ONLY)', async () => {
+      const { service, repository } = setup();
+      repository.findLeadTarget.mockResolvedValue({
+        id: 'c1',
+        status: 'UNANSWERED',
+        fallbackMode: 'SAY_ONLY',
+      });
+      await expect(service.saveLead(bot, 'c1', body)).rejects.toThrow(ConflictException);
+      expect(repository.setLeadEmail).not.toHaveBeenCalled();
     });
   });
 });

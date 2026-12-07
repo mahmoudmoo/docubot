@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../database/prisma.service';
 
-import type { DefaultLanguage } from '../generated/prisma/client';
+import type { ConversationStatus, DefaultLanguage, FallbackMode } from '../generated/prisma/client';
+
+/** A visitor's conversation as the lead hand-off sees it. */
+export interface LeadTarget {
+  id: string;
+  status: ConversationStatus;
+  fallbackMode: FallbackMode;
+}
 
 /** A bot resolved from its public key, with what the widget API needs. Server-side only. */
 export interface WidgetBot {
@@ -65,6 +72,45 @@ export class PublicRepository {
       select: { id: true },
     });
     return found !== null;
+  }
+
+  /**
+   * What the lead hand-off needs to know about a conversation: its status and the workspace's
+   * fallback mode. `null` unless the visitor started this widget conversation with this bot.
+   */
+  async findLeadTarget(
+    bot: Pick<WidgetBot, 'id' | 'workspaceId'>,
+    conversationId: string,
+    visitorId: string,
+  ): Promise<LeadTarget | null> {
+    const found = await this.prisma.conversation.findFirst({
+      where: {
+        id: conversationId,
+        workspaceId: bot.workspaceId,
+        botId: bot.id,
+        source: 'WIDGET',
+        visitorId,
+      },
+      select: { id: true, status: true, workspace: { select: { fallbackMode: true } } },
+    });
+    return found
+      ? { id: found.id, status: found.status, fallbackMode: found.workspace.fallbackMode }
+      : null;
+  }
+
+  /**
+   * Stores the visitor's email on the conversation. Setting the same email again is a no-op in
+   * effect (idempotent); a new email replaces the old one, so a typo can be corrected.
+   */
+  async setLeadEmail(
+    bot: Pick<WidgetBot, 'workspaceId'>,
+    conversationId: string,
+    email: string,
+  ): Promise<void> {
+    await this.prisma.conversation.updateMany({
+      where: { id: conversationId, workspaceId: bot.workspaceId },
+      data: { leadEmail: email },
+    });
   }
 
   /** Whether the message belongs to a widget conversation of this bot started by the visitor. */

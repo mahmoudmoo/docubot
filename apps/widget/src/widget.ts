@@ -11,6 +11,7 @@ import type { StoredMessage, WidgetStorage } from './storage';
 export interface ChatApi {
   chat: (body: ChatRequest, signal?: AbortSignal) => AsyncIterable<ChatEvent>;
   feedback: (messageId: string, visitorId: string, feedback: string) => Promise<void>;
+  lead: (conversationId: string, visitorId: string, email: string) => Promise<void>;
 }
 
 export interface WidgetOptions {
@@ -26,6 +27,9 @@ export interface WidgetOptions {
 export const HOST_ID = 'docubot-root';
 const PANEL_ID = 'docubot-panel';
 const MAX_MESSAGE_LENGTH = 1000;
+const MAX_EMAIL_LENGTH = 254;
+/** Client-side pre-check only (instant feedback); the API validates the email for real. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Feedback = NonNullable<StoredMessage['feedback']>;
 
@@ -272,10 +276,12 @@ export class ChatWidget {
   private async stream(body: ChatRequest, bubble: HTMLElement): Promise<StoredMessage> {
     let text = '';
     let sources: string[] = [];
+    let conversationId = '';
     for await (const event of this.options.api.chat(body)) {
       switch (event.event) {
         case 'meta':
-          this.options.storage.setConversationId(event.data.conversationId);
+          conversationId = event.data.conversationId;
+          this.options.storage.setConversationId(conversationId);
           bubble.dir = event.data.language === 'ar' ? 'rtl' : 'ltr';
           break;
         case 'token':
@@ -286,8 +292,22 @@ export class ChatWidget {
         case 'sources':
           sources = [...new Set(event.data.map((source) => source.documentName))];
           break;
-        case 'done':
-          return { role: 'assistant', text, messageId: event.data.messageId, sources };
+        case 'done': {
+          const message: StoredMessage = {
+            role: 'assistant',
+            text,
+            messageId: event.data.messageId,
+            sources,
+          };
+          // One email form per conversation: later fallbacks in it only get the honest answer.
+          const offered = this.transcript.some(
+            (previous) => previous.lead?.conversationId === conversationId,
+          );
+          if (event.data.fallback && event.data.askEmail && conversationId !== '' && !offered) {
+            message.lead = { conversationId, sent: false };
+          }
+          return message;
+        }
         case 'error':
           throw new ApiError(event.data.code === 'RATE_LIMITED' ? 429 : 503);
         default:
@@ -314,10 +334,94 @@ export class ChatWidget {
       },
       message.text,
     );
+    if (message.lead) {
+      element.append(this.renderLead(message, message.lead));
+    }
     if (message.role === 'assistant' && message.messageId !== undefined) {
       element.append(this.renderMeta(message));
     }
     return element;
+  }
+
+  /**
+   * The inline email form under a fallback answer, or its confirmation once sent. Its labels
+   * follow the language of the fallback message (an Arabic answer gets an Arabic form even in
+   * an English widget); the input itself is always left-to-right, as emails are.
+   */
+  private renderLead(message: StoredMessage, lead: NonNullable<StoredMessage['lead']>): Node {
+    const dir = textDirection(message.text);
+    const t = messagesFor(dir === 'rtl' ? 'ar' : 'en');
+    const thanks = (): HTMLElement =>
+      h('p', { class: 'lead-done', role: 'status', dir }, t.leadThanks);
+    if (lead.sent) {
+      return thanks();
+    }
+
+    const input = h('input', {
+      class: 'lead-input',
+      id: 'docubot-lead-email',
+      type: 'email',
+      dir: 'ltr',
+      autocomplete: 'email',
+      inputmode: 'email',
+      maxlength: String(MAX_EMAIL_LENGTH),
+      placeholder: 'you@example.com',
+      required: true,
+      'aria-describedby': 'docubot-lead-error',
+    });
+    const error = h('p', { class: 'lead-error', id: 'docubot-lead-error', hidden: true });
+    const button = h('button', { type: 'submit', class: 'lead-send' }, t.leadSend);
+    // `novalidate`: we show our own localized message instead of the browser's bubble.
+    const form = h(
+      'form',
+      { class: 'lead', dir, novalidate: true },
+      h('label', { for: 'docubot-lead-email' }, t.leadLabel),
+      input,
+      error,
+      button,
+    );
+    const showError = (text: string | undefined): void => {
+      error.textContent = text ?? '';
+      error.hidden = text === undefined;
+      if (text === undefined) input.removeAttribute('aria-invalid');
+      else input.setAttribute('aria-invalid', 'true');
+    };
+    input.addEventListener('input', () => {
+      showError(undefined);
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const email = input.value.trim();
+      if (email.length > MAX_EMAIL_LENGTH || !EMAIL.test(email)) {
+        showError(t.leadInvalid);
+        input.focus();
+        return;
+      }
+      button.disabled = true;
+      const { api, storage } = this.options;
+      api.lead(lead.conversationId, storage.visitorId(), email).then(
+        () => {
+          lead.sent = true;
+          storage.setTranscript(this.transcript);
+          const done = thanks();
+          form.replaceWith(done);
+          this.live.textContent = t.leadThanks;
+        },
+        (failure: unknown) => {
+          button.disabled = false;
+          const status = failure instanceof ApiError ? failure.status : 0;
+          showError(
+            status === 400
+              ? t.leadInvalid
+              : status === 429
+                ? format(t.rateLimited, { seconds: (failure as ApiError).retryAfter ?? 60 })
+                : t.error,
+          );
+        },
+      );
+    });
+    return form;
   }
 
   /** Sources line and 👍/👎 under an answer. */

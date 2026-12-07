@@ -62,6 +62,14 @@ export class WidgetApi {
     );
   }
 
+  /** Leaves the visitor's email on an unanswered conversation (lead hand-off). */
+  async lead(conversationId: string, visitorId: string, email: string): Promise<void> {
+    await this.request(
+      `/conversations/${encodeURIComponent(conversationId)}/lead`,
+      jsonInit('POST', { visitorId, email }),
+    );
+  }
+
   private async request(path: string, init: RequestInit): Promise<Response> {
     let res: Response;
     try {
