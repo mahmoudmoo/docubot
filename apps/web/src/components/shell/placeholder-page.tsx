@@ -3,11 +3,7 @@ import { useTranslations } from 'next-intl';
 import { EmptyState } from '@/components/ui/empty-state';
 
 /** Page title plus an empty state, until the section's own issue replaces it. */
-export function PlaceholderPage({
-  namespace,
-}: {
-  namespace: 'kb' | 'playground' | 'widget' | 'settings';
-}) {
+export function PlaceholderPage({ namespace }: { namespace: 'kb' | 'playground' | 'widget' }) {
   const t = useTranslations(namespace);
   const shell = useTranslations('shell');
   return (

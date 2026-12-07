@@ -38,6 +38,11 @@ export class ApiClient {
     return this.request.get('/documents');
   }
 
+  /** `PATCH /workspace`: company name and answer behaviour. */
+  updateWorkspace(changes: Record<string, unknown>): Promise<APIResponse> {
+    return this.request.patch('/workspace', { data: changes });
+  }
+
   /** `GET /bot`: the workspace bot, including its public widget key. */
   getBot(): Promise<APIResponse> {
     return this.request.get('/bot');

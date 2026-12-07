@@ -11,7 +11,11 @@ const account = {
 };
 
 function setup() {
-  const user = { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn() };
+  const user = {
+    findUnique: jest.fn().mockResolvedValue(null),
+    create: jest.fn(),
+    update: jest.fn().mockResolvedValue({}),
+  };
   return { user, repository: new UsersRepository({ user } as unknown as PrismaService) };
 }
 
@@ -66,5 +70,14 @@ describe('UsersRepository', () => {
     user.create.mockRejectedValue(new Error('connection lost'));
 
     await expect(repository.createAccount(account)).rejects.toThrow('connection lost');
+  });
+
+  it('updatePasswordHash: writes only the hash of that user', async () => {
+    const { user, repository } = setup();
+    await repository.updatePasswordHash('u1', 'new-hash');
+    expect(user.update).toHaveBeenCalledWith({
+      where: { id: 'u1' },
+      data: { passwordHash: 'new-hash' },
+    });
   });
 });

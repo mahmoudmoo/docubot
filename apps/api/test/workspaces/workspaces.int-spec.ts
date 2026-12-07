@@ -9,8 +9,9 @@ import { ApiErrorSchema, WorkspaceSchema } from '@docubot/shared';
 
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
-import { CookieJar } from '../auth/cookies';
+import { CookieJar, setCookies } from '../auth/cookies';
 import { useTestDatabase } from '../db';
+import { createChunk, createConversation, createDocument, createMessage } from '../factories';
 
 import type { App } from 'supertest/types';
 
@@ -25,6 +26,10 @@ describe('Workspace (integration)', () => {
   const get = (path: string, jar?: CookieJar) => {
     const req = request(server()).get(path);
     return jar ? req.set('Cookie', jar.header()) : req;
+  };
+  const del = (jar: CookieJar | undefined, body: unknown) => {
+    const req = request(server()).delete('/workspace').set('Origin', ORIGIN);
+    return (jar ? req.set('Cookie', jar.header()) : req).send(body as object);
   };
   const patch = (path: string, jar?: CookieJar) => {
     const req = request(server()).patch(path).set('Origin', ORIGIN);
@@ -249,6 +254,132 @@ describe('Workspace (integration)', () => {
       expect((second.body as { onboardingCompletedAt: string }).onboardingCompletedAt).toBe(
         completedAt,
       );
+    });
+  });
+
+  describe('DELETE /workspace', () => {
+    const NAME = 'Smile Care Dental Clinic';
+
+    /** An owner with a named workspace that holds data in every tenant table. */
+    async function populatedOwner(email: string, name: string = NAME) {
+      const jar = await signup(email);
+      await patch('/workspace', jar).send({ name }).expect(200);
+      const workspace = await db.prisma.workspace.findFirstOrThrow({ where: { owner: { email } } });
+      const bot = await db.prisma.bot.findUniqueOrThrow({ where: { workspaceId: workspace.id } });
+      const document = await createDocument(db.prisma, workspace.id, { name: 'faq.txt' });
+      await createChunk(db.prisma, document, { content: 'Open 9 to 5' });
+      const conversation = await createConversation(db.prisma, bot);
+      await createMessage(db.prisma, conversation, { content: 'Hello' });
+      return { jar, workspace, bot, document };
+    }
+
+    const countAll = async () => ({
+      users: await db.prisma.user.count(),
+      workspaces: await db.prisma.workspace.count(),
+      bots: await db.prisma.bot.count(),
+      documents: await db.prisma.document.count(),
+      chunks: await db.prisma.chunk.count(),
+      conversations: await db.prisma.conversation.count(),
+      messages: await db.prisma.message.count(),
+      tokens: await db.prisma.refreshToken.count(),
+    });
+
+    it('without a session -> 401; from a foreign origin -> 403', async () => {
+      await del(undefined, { confirmName: NAME }).expect(401);
+      const { jar } = await populatedOwner('csrf@clinic.example');
+      await request(server())
+        .delete('/workspace')
+        .set('Origin', 'https://evil.example')
+        .set('Cookie', jar.header())
+        .send({ confirmName: NAME })
+        .expect(403);
+      expect((await countAll()).workspaces).toBe(1);
+    });
+
+    it.each([['smile care dental clinic'], [`${NAME} `], ['Smile Care'], ['']])(
+      'refuses the confirmation %j with 400 and deletes nothing',
+      async (typed) => {
+        const { jar } = await populatedOwner('owner@clinic.example');
+        const before = await countAll();
+
+        const res = await del(jar, { confirmName: typed }).expect(400);
+
+        expect(ApiErrorSchema.parse(res.body).error.code).toMatch(
+          /CONFIRMATION_MISMATCH|VALIDATION_ERROR/,
+        );
+        expect(await countAll()).toEqual(before);
+      },
+    );
+
+    it('deletes every tenant row and the owner, clears cookies, and kills the old session', async () => {
+      const { jar, bot, workspace } = await populatedOwner('owner@clinic.example');
+      const survivor = await populatedOwner('survivor@clinic.example', 'Other Clinic');
+      // An upload queues one pending ingestion job per document.
+      await request(server())
+        .post('/documents/text')
+        .set('Origin', ORIGIN)
+        .set('Cookie', jar.header())
+        .send({ title: 'Parking', text: 'Free parking is available behind the clinic building.' })
+        .expect(201);
+      const mine = (
+        await db.prisma.document.findMany({ where: { workspaceId: workspace.id } })
+      ).map((d) => d.id);
+      const jobsOf = (ids: string[]) =>
+        db.prisma.$queryRaw<{ id: string }[]>`
+          SELECT id FROM pgboss.job
+          WHERE name = 'ingest-document' AND data->>'documentId' = ANY(${ids})`;
+      expect((await jobsOf(mine)).length).toBeGreaterThan(0);
+      const survivorDocuments = await db.prisma.document.count({
+        where: { workspaceId: survivor.workspace.id },
+      });
+
+      const res = await del(jar, { confirmName: NAME }).expect(204);
+
+      expect([...setCookies(res).values()].map((cookie) => cookie.name).sort()).toEqual([
+        'access_token',
+        'has_session',
+        'refresh_token',
+      ]);
+      expect(await db.prisma.user.count({ where: { email: 'owner@clinic.example' } })).toBe(0);
+      expect(await db.prisma.workspace.count({ where: { id: workspace.id } })).toBe(0);
+      expect(await db.prisma.bot.count({ where: { id: bot.id } })).toBe(0);
+      expect(await db.prisma.document.count({ where: { workspaceId: workspace.id } })).toBe(0);
+      expect(await db.prisma.chunk.count({ where: { workspaceId: workspace.id } })).toBe(0);
+      expect(await db.prisma.conversation.count({ where: { workspaceId: workspace.id } })).toBe(0);
+      expect(await db.prisma.message.count({ where: { workspaceId: workspace.id } })).toBe(0);
+      expect(await db.prisma.refreshToken.count({ where: { userId: workspace.ownerId } })).toBe(0);
+      expect(await jobsOf(mine)).toEqual([]);
+      // Another tenant is untouched.
+      expect(
+        await db.prisma.document.count({ where: { workspaceId: survivor.workspace.id } }),
+      ).toBe(survivorDocuments);
+      expect(await db.prisma.user.count({ where: { email: 'survivor@clinic.example' } })).toBe(1);
+
+      // The old access token no longer authenticates, and the bot's public key is gone.
+      await get('/auth/me', jar).expect(401);
+      await request(server())
+        .get(`/public/bots/${bot.publicKey}/config`)
+        .set('Origin', 'https://smilecare.example')
+        .expect(404);
+    });
+
+    it('deleting one workspace never touches another, even with its own confirmation name', async () => {
+      const victim = await populatedOwner('victim@clinic.example');
+      const attacker = await populatedOwner('attacker@clinic.example', 'Evil Clinic');
+      const before = await countAll();
+
+      await del(attacker.jar, { confirmName: 'Evil Clinic' }).expect(204);
+
+      const after = await countAll();
+      expect(after.workspaces).toBe(before.workspaces - 1);
+      expect(await db.prisma.workspace.count({ where: { id: victim.workspace.id } })).toBe(1);
+    });
+
+    it('confirms an unnamed workspace with the owner email', async () => {
+      const jar = await signup('nameless@clinic.example');
+      await del(jar, { confirmName: 'anything' }).expect(400);
+      await del(jar, { confirmName: 'nameless@clinic.example' }).expect(204);
+      expect(await db.prisma.user.count()).toBe(0);
     });
   });
 });

@@ -22,6 +22,9 @@ export type WorkspaceChanges = Pick<
   'name' | 'website' | 'defaultLanguage' | 'fallbackMode'
 >;
 
+/** Queue name of the document ingestion jobs (see IngestionPublisher). */
+const INGEST_JOB_NAME = 'ingest-document';
+
 /** Database access for workspaces (module pattern: the only layer that touches Prisma). */
 @Injectable()
 export class WorkspacesRepository {
@@ -41,6 +44,36 @@ export class WorkspacesRepository {
       }
       throw error;
     }
+  }
+
+  /**
+   * Permanently removes a tenant in ONE transaction: its pending ingestion jobs, then the owner,
+   * whose deletion cascades (foreign keys) to the workspace, bot, documents, chunks,
+   * conversations, messages and refresh tokens. All or nothing: a failure half way must never
+   * leave a workspace without its owner or orphaned rows behind.
+   *
+   * Jobs go first because they carry only a document id: once the documents are gone nothing
+   * could tell which jobs were theirs. The `pgboss` schema is created lazily on the first
+   * enqueue, so it may not exist yet.
+   *
+   * @returns whether the owner/workspace pair existed.
+   */
+  async deleteWithOwner(workspaceId: string, ownerId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        { present: boolean }[]
+      >`SELECT to_regclass('pgboss.job') IS NOT NULL AS present`;
+      if (rows[0]?.present === true) {
+        await tx.$executeRaw`
+          DELETE FROM pgboss.job
+          WHERE name = ${INGEST_JOB_NAME}
+            AND data->>'documentId' IN (SELECT id FROM "Document" WHERE "workspaceId" = ${workspaceId})`;
+      }
+      const { count } = await tx.user.deleteMany({
+        where: { id: ownerId, workspace: { is: { id: workspaceId } } },
+      });
+      return count === 1;
+    });
   }
 
   /**

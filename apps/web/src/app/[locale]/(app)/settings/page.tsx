@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/shell/placeholder-page';
+import { SettingsView } from '@/components/settings/settings-view';
 
 export default function Page() {
-  return <PlaceholderPage namespace="settings" />;
+  return <SettingsView />;
 }

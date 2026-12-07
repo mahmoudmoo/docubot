@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { AuthSessionSchema, LoginSchema, SignupSchema } from './auth';
+import {
+  AuthSessionSchema,
+  ChangePasswordFormSchema,
+  ChangePasswordSchema,
+  LoginSchema,
+  SignupSchema,
+} from './auth';
 
 const firstMessage = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
   result.error?.issues[0]?.message;
@@ -62,5 +68,46 @@ describe('AuthSessionSchema', () => {
       workspace: { id: 'w1', name: null, onboardingStep: 1, onboardingCompletedAt: null },
     });
     expect(session.user).toEqual({ id: 'u1', email: 'a@b.example', name: 'A' });
+  });
+});
+
+describe('ChangePasswordSchema', () => {
+  const valid = { currentPassword: 'old-password-1', newPassword: 'new-password-2' };
+
+  it('accepts a valid body', () => {
+    expect(ChangePasswordSchema.parse(valid)).toEqual(valid);
+  });
+
+  it('requires the current password and a policy-compliant new one (i18n keys)', () => {
+    expect(firstMessage(ChangePasswordSchema.safeParse({ ...valid, currentPassword: '' }))).toBe(
+      'currentPasswordRequired',
+    );
+    expect(firstMessage(ChangePasswordSchema.safeParse({ ...valid, newPassword: 'short' }))).toBe(
+      'passwordTooShort',
+    );
+    expect(
+      firstMessage(ChangePasswordSchema.safeParse({ ...valid, newPassword: 'x'.repeat(129) })),
+    ).toBe('passwordTooLong');
+  });
+});
+
+describe('ChangePasswordFormSchema', () => {
+  const valid = {
+    currentPassword: 'old-password-1',
+    newPassword: 'new-password-2',
+    confirmPassword: 'new-password-2',
+  };
+
+  it('accepts matching new passwords', () => {
+    expect(ChangePasswordFormSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it('flags a mismatching retype on the confirm field', () => {
+    const result = ChangePasswordFormSchema.safeParse({ ...valid, confirmPassword: 'other-one-1' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['confirmPassword'],
+      message: 'passwordsDoNotMatch',
+    });
   });
 });

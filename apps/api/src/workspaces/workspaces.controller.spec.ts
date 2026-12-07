@@ -3,11 +3,14 @@ import { Reflector } from '@nestjs/core';
 import type { Workspace } from '@docubot/shared';
 
 import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
+import { DeleteWorkspaceDto } from './dto/delete-workspace.dto';
 import { OnboardingProgressDto } from './dto/onboarding-progress.dto';
 import { UpdateWorkspaceDto } from './dto/update-workspace.dto';
 import { WorkspacesController } from './workspaces.controller';
 
+import type { AuthCookies } from '../auth/auth-cookies';
 import type { WorkspacesService } from './workspaces.service';
+import type { Response } from 'express';
 
 const workspace: Workspace = {
   id: 'w1',
@@ -25,8 +28,17 @@ function setup() {
     get: jest.fn().mockResolvedValue(workspace),
     update: jest.fn().mockResolvedValue(workspace),
     updateOnboarding: jest.fn().mockResolvedValue(workspace),
+    delete: jest.fn().mockResolvedValue(undefined),
   };
-  return { service, controller: new WorkspacesController(service as unknown as WorkspacesService) };
+  const cookies = { clear: jest.fn() };
+  return {
+    service,
+    cookies,
+    controller: new WorkspacesController(
+      service as unknown as WorkspacesService,
+      cookies as unknown as AuthCookies,
+    ),
+  };
 }
 
 describe('WorkspacesController', () => {
@@ -50,9 +62,33 @@ describe('WorkspacesController', () => {
     expect(service.updateOnboarding).toHaveBeenCalledWith('w1', body);
   });
 
+  it('remove: deletes the principal workspace, then clears the session cookies', async () => {
+    const { controller, service, cookies } = setup();
+    const fakeRes: unknown = {};
+    const res = fakeRes as Response;
+    const body = Object.assign(new DeleteWorkspaceDto(), { confirmName: 'Smile Care' });
+
+    await controller.remove(principal, body, res);
+
+    expect(service.delete).toHaveBeenCalledWith(principal, 'Smile Care');
+    expect(cookies.clear).toHaveBeenCalledWith(res);
+  });
+
+  it('remove: keeps the cookies when the deletion is refused', async () => {
+    const { controller, service, cookies } = setup();
+    service.delete.mockRejectedValue(new Error('mismatch'));
+    const fakeRes: unknown = {};
+    const body = Object.assign(new DeleteWorkspaceDto(), { confirmName: 'nope' });
+
+    await expect(controller.remove(principal, body, fakeRes as Response)).rejects.toThrow(
+      'mismatch',
+    );
+    expect(cookies.clear).not.toHaveBeenCalled();
+  });
+
   it('is not public: the global JwtAuthGuard protects every route', () => {
     const reflector = new Reflector();
-    for (const name of ['get', 'update', 'updateOnboarding']) {
+    for (const name of ['get', 'update', 'updateOnboarding', 'remove']) {
       const route = Reflect.get(WorkspacesController.prototype, name) as () => void;
       expect(reflector.get<boolean | undefined>(IS_PUBLIC_KEY, route)).toBeUndefined();
     }

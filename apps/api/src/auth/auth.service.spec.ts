@@ -1,4 +1,9 @@
-import { ConflictException, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 import {
   EmailTakenError,
@@ -44,6 +49,7 @@ function setup() {
     findByEmail: jest.fn().mockResolvedValue(user),
     findById: jest.fn().mockResolvedValue(user),
     createAccount: jest.fn().mockResolvedValue(user),
+    updatePasswordHash: jest.fn().mockResolvedValue(undefined),
   };
   const refreshTokens = {
     create: jest.fn().mockResolvedValue(storedToken()),
@@ -51,6 +57,7 @@ function setup() {
     rotate: jest.fn().mockResolvedValue(storedToken({ id: 'rt_2' })),
     revoke: jest.fn().mockResolvedValue(undefined),
     revokeAllForUser: jest.fn().mockResolvedValue(3),
+    deleteAllForUser: jest.fn().mockResolvedValue(2),
   };
   const passwords = {
     hash: jest.fn().mockResolvedValue('$argon2id$new'),
@@ -82,6 +89,7 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -325,6 +333,71 @@ describe('AuthService', () => {
       await expect(service.me({ userId: 'user_1', workspaceId: 'ws_1' })).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
+    });
+  });
+
+  describe('changePassword', () => {
+    const principal = { userId: 'user_1', workspaceId: 'ws_1' };
+    const input = { currentPassword: 'old-password-1', newPassword: 'new-password-2' };
+
+    it('verifies the current password, stores the new hash, ends every session, issues a fresh one', async () => {
+      const { service, users, passwords, refreshTokens } = setup();
+
+      const result = await service.changePassword(principal, input, meta);
+
+      expect(passwords.verify).toHaveBeenCalledWith('$argon2id$hash', 'old-password-1');
+      expect(passwords.hash).toHaveBeenCalledWith('new-password-2');
+      expect(users.updatePasswordHash).toHaveBeenCalledWith('user_1', '$argon2id$new');
+      expect(refreshTokens.deleteAllForUser).toHaveBeenCalledWith('user_1');
+      // The new session is created after the revocation, so it survives it.
+      expect(refreshTokens.create).toHaveBeenCalledTimes(1);
+      expect(refreshTokens.deleteAllForUser.mock.invocationCallOrder[0]).toBeLessThan(
+        refreshTokens.create.mock.invocationCallOrder[0] ?? 0,
+      );
+      expect(result.cookies).toEqual({ accessToken: 'access.jwt', refreshToken: 'new-refresh' });
+      expect(result.session).toEqual(expectedSession);
+    });
+
+    it('rejects a wrong current password with a 400 (never 401) and changes nothing', async () => {
+      const { service, users, passwords, refreshTokens } = setup();
+      passwords.verify.mockResolvedValue(false);
+
+      const failure = service.changePassword(principal, input, meta);
+
+      await expect(failure).rejects.toBeInstanceOf(BadRequestException);
+      await expect(failure).rejects.toMatchObject({
+        response: { code: 'INVALID_CURRENT_PASSWORD' },
+      });
+      expect(users.updatePasswordHash).not.toHaveBeenCalled();
+      expect(refreshTokens.deleteAllForUser).not.toHaveBeenCalled();
+    });
+
+    it('rejects a new password equal to the current one', async () => {
+      const { service, users, refreshTokens } = setup();
+
+      await expect(
+        service.changePassword(
+          principal,
+          { currentPassword: 'same-password-1', newPassword: 'same-password-1' },
+          meta,
+        ),
+      ).rejects.toMatchObject({ response: { code: 'PASSWORD_UNCHANGED' } });
+      expect(users.updatePasswordHash).not.toHaveBeenCalled();
+      expect(refreshTokens.deleteAllForUser).not.toHaveBeenCalled();
+    });
+
+    it('rejects a token whose user was deleted or belongs to another workspace', async () => {
+      const gone = setup();
+      gone.users.findById.mockResolvedValue(null);
+      await expect(gone.service.changePassword(principal, input, meta)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+
+      const foreign = setup();
+      await expect(
+        foreign.service.changePassword({ userId: 'user_1', workspaceId: 'other' }, input, meta),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(foreign.users.updatePasswordHash).not.toHaveBeenCalled();
     });
   });
 });

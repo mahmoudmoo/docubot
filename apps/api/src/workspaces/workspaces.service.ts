@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -12,11 +13,14 @@ import {
   type Workspace,
 } from '@docubot/shared';
 
+import { UsersRepository } from '../users/users.repository';
 import {
   type WorkspaceChanges,
   type WorkspaceRecord,
   WorkspacesRepository,
 } from './workspaces.repository';
+
+import type { AuthPrincipal } from '../auth/token.service';
 
 function toWorkspace(record: WorkspaceRecord): Workspace {
   return {
@@ -32,7 +36,12 @@ function toWorkspace(record: WorkspaceRecord): Workspace {
  */
 @Injectable()
 export class WorkspacesService {
-  constructor(private readonly workspaces: WorkspacesRepository) {}
+  private readonly logger = new Logger(WorkspacesService.name);
+
+  constructor(
+    private readonly workspaces: WorkspacesRepository,
+    private readonly users: UsersRepository,
+  ) {}
 
   async get(workspaceId: string): Promise<Workspace> {
     return toWorkspace(await this.require(workspaceId));
@@ -55,6 +64,35 @@ export class WorkspacesService {
       throw new NotFoundException('Workspace not found');
     }
     return toWorkspace(updated);
+  }
+
+  /**
+   * Irreversibly deletes the workspace and everything in it, together with its owner account.
+   *
+   * Threat: an accidental click, or a hijacked session, wiping a business. The caller must type
+   * the workspace name exactly (compared as-is: no trimming, no case folding). A workspace that
+   * never got a name is confirmed with the owner's email instead, which the UI shows.
+   *
+   * @throws BadRequestException `CONFIRMATION_MISMATCH` when the text does not match.
+   * @throws NotFoundException when the workspace is already gone.
+   */
+  async delete(principal: AuthPrincipal, confirmName: string): Promise<void> {
+    const workspace = await this.require(principal.workspaceId);
+    const expected = workspace.name ?? (await this.users.findById(principal.userId))?.email;
+    if (expected === undefined || confirmName !== expected) {
+      throw new BadRequestException({
+        code: ErrorCode.CONFIRMATION_MISMATCH,
+        message: 'The confirmation does not match the workspace name',
+      });
+    }
+    if (!(await this.workspaces.deleteWithOwner(principal.workspaceId, principal.userId))) {
+      throw new NotFoundException('Workspace not found');
+    }
+    // Ids only: no name or email in logs (Standards §10).
+    this.logger.log(
+      { workspaceId: principal.workspaceId, userId: principal.userId },
+      'Workspace deleted',
+    );
   }
 
   /**

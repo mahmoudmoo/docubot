@@ -102,6 +102,16 @@ export class RefreshTokenRepository {
     });
     return count;
   }
+
+  /**
+   * Deletes every token of a user (password change). Deleted, not revoked: presenting a
+   * revoked token counts as reuse (theft) and would sign out the whole chain, including the
+   * device that just changed the password; an unknown token is simply refused.
+   */
+  async deleteAllForUser(userId: string): Promise<number> {
+    const { count } = await this.prisma.refreshToken.deleteMany({ where: { userId } });
+    return count;
+  }
 }
 
 class LostRotationRaceError extends Error {}
