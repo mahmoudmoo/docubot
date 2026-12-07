@@ -5,6 +5,8 @@ export interface StoredMessage {
   messageId?: string;
   sources?: string[];
   feedback?: 'UP' | 'DOWN' | 'NONE';
+  /** Set on the fallback answer that offered the email form (one per conversation). */
+  lead?: { conversationId: string; sent: boolean };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -66,8 +68,12 @@ export class WidgetStorage {
 
 function isStoredMessage(value: unknown): value is StoredMessage {
   if (typeof value !== 'object' || value === null) return false;
-  const { role, text } = value as Partial<StoredMessage>;
-  return (role === 'user' || role === 'assistant') && typeof text === 'string';
+  const { role, text, lead } = value as Partial<StoredMessage>;
+  return (
+    (role === 'user' || role === 'assistant') &&
+    typeof text === 'string' &&
+    (lead === undefined || typeof lead.conversationId === 'string')
+  );
 }
 
 function localStorageOrNull(): Storage | null {
