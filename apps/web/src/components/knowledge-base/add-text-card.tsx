@@ -35,13 +35,23 @@ function check(value: string, min: number, max: number): FieldError {
  * Inline "Add text / FAQ" card above the table. Validates with the API's own limits before
  * sending, then shows the new source (processing) in the table, toasts, resets and closes.
  */
-export function AddTextCard({ onClose }: { onClose: () => void }) {
+export function AddTextCard({
+  onClose,
+  initialQuestion = '',
+  bare = false,
+}: {
+  onClose: () => void;
+  /** Pre-fills the question (e.g. from an unanswered conversation). */
+  initialQuestion?: string;
+  /** No card chrome, for use inside a dialog. */
+  bare?: boolean;
+}) {
   const t = useTranslations('kb.addForm');
   const api = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
   const headingId = useId();
-  const [question, setQuestion] = useState('');
+  const [question, setQuestion] = useState(initialQuestion);
   const [answer, setAnswer] = useState('');
   const [errors, setErrors] = useState<{ question: FieldError; answer: FieldError }>({
     question: null,
@@ -85,7 +95,7 @@ export function AddTextCard({ onClose }: { onClose: () => void }) {
         : null;
 
   return (
-    <Card>
+    <Card className={bare ? 'border-0 p-0 shadow-none' : undefined}>
       <form
         noValidate
         aria-labelledby={headingId}

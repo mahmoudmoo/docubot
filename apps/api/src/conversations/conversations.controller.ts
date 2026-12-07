@@ -12,6 +12,8 @@ import { z } from 'zod';
 
 import {
   ACCESS_TOKEN_COOKIE,
+  type ConversationCounts,
+  ConversationCountsSchema,
   type ConversationDetail,
   ConversationDetailSchema,
   type ConversationList,
@@ -50,6 +52,14 @@ export class ConversationsController {
     @Query() query: ListConversationsQueryDto,
   ): Promise<ConversationList> {
     return this.conversations.list(principal.workspaceId, query);
+  }
+
+  // Declared before `conversations/:id` so "counts" is not read as an id.
+  @Get('conversations/counts')
+  @ApiOperation({ summary: 'Conversation counts per filter (all, unanswered, negative)' })
+  @ApiOkResponse(out(ConversationCountsSchema))
+  counts(@CurrentUser() principal: AuthPrincipal): Promise<ConversationCounts> {
+    return this.conversations.counts(principal.workspaceId);
   }
 
   @Get('conversations/:id')

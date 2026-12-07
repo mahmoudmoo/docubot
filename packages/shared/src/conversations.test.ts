@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CONVERSATIONS_DEFAULT_LIMIT,
+  ConversationCountsSchema,
   ListConversationsQuerySchema,
   MessageFeedbackRequestSchema,
 } from './conversations';
@@ -35,5 +36,19 @@ describe('MessageFeedbackRequestSchema', () => {
     expect(MessageFeedbackRequestSchema.safeParse({ feedback: 'UP', role: 'x' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('ConversationCountsSchema', () => {
+  it('accepts non-negative integer counts and rejects the rest', () => {
+    expect(ConversationCountsSchema.safeParse({ all: 3, unanswered: 1, negative: 0 }).success).toBe(
+      true,
+    );
+    expect(
+      ConversationCountsSchema.safeParse({ all: -1, unanswered: 0, negative: 0 }).success,
+    ).toBe(false);
+    expect(
+      ConversationCountsSchema.safeParse({ all: 1.5, unanswered: 0, negative: 0 }).success,
+    ).toBe(false);
   });
 });

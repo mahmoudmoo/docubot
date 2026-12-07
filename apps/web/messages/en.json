@@ -242,7 +242,59 @@
     }
   },
   "conversations": {
-    "title": "Conversations"
+    "title": "Conversations",
+    "loading": "Loading conversations",
+    "listLabel": "Conversations",
+    "listError": "We could not load your conversations.",
+    "detailError": "We could not load this conversation.",
+    "retry": "Try again",
+    "back": "Back to conversations",
+    "loadMore": "Load more",
+    "selectPrompt": "Select a conversation to read it.",
+    "filters": {
+      "label": "Filter conversations",
+      "all": "All",
+      "unanswered": "Unanswered",
+      "negative": "Negative feedback",
+      "withCount": "{label} ({count})"
+    },
+    "status": {
+      "answered": "Answered",
+      "unanswered": "Unanswered",
+      "negative": "Answered · negative feedback"
+    },
+    "source": {
+      "WIDGET": "Website widget",
+      "PLAYGROUND": "Playground"
+    },
+    "empty": {
+      "all": {
+        "title": "No conversations yet",
+        "body": "They appear here as soon as visitors chat with your bot or you test it in the Playground."
+      },
+      "unanswered": {
+        "title": "No unanswered questions",
+        "body": "Every question so far was answered from your knowledge base."
+      },
+      "negative": {
+        "title": "No negative feedback",
+        "body": "Nobody has marked an answer as not helpful."
+      }
+    },
+    "detail": {
+      "title": "Conversation {number}",
+      "messages": "Messages",
+      "visitor": "Visitor",
+      "bot": "Bot",
+      "ratedUp": "Visitor found this helpful",
+      "ratedDown": "Visitor marked this as not helpful",
+      "leadNote": "Visitor left their email: <email></email> — reply to them, then add the answer to your knowledge base.",
+      "addAnswer": "Add answer to knowledge base"
+    },
+    "addAnswer": {
+      "title": "Add answer to knowledge base",
+      "description": "The visitor's question is filled in. Write the answer your bot should give next time."
+    }
   },
   "widget": {
     "title": "Widget & install",

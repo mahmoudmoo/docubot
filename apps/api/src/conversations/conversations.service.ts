@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 
 import {
+  type ConversationCounts,
   type ConversationDetail,
   type ConversationList,
   type ConversationMessage,
@@ -88,6 +89,11 @@ export class ConversationsService {
           ? encodeCursor({ lastMessageAt: last.lastMessageAt, id: last.id })
           : null,
     };
+  }
+
+  /** Counts for the dashboard's filter chips. */
+  counts(workspaceId: string): Promise<ConversationCounts> {
+    return this.conversations.counts(workspaceId);
   }
 
   async get(workspaceId: string, id: string): Promise<ConversationDetail> {

@@ -108,6 +108,7 @@ export {
 export {
   CONVERSATIONS_DEFAULT_LIMIT,
   CONVERSATIONS_MAX_LIMIT,
+  ConversationCountsSchema,
   ConversationDetailSchema,
   ConversationFilterSchema,
   ConversationListSchema,
@@ -118,6 +119,7 @@ export {
   FeedbackSchema,
   ListConversationsQuerySchema,
   MessageFeedbackRequestSchema,
+  type ConversationCounts,
   type ConversationDetail,
   type ConversationFilter,
   type ConversationList,

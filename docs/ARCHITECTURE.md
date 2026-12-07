@@ -430,6 +430,7 @@ token, so another tenant's id is a 404.
 | Method | Path                     | Notes                                                                                  |
 | ------ | ------------------------ | -------------------------------------------------------------------------------------- |
 | GET    | `/conversations`         | `?filter=all\|unanswered\|negative&cursor=&limit=20` (max 50); `{ items, nextCursor }` |
+| GET    | `/conversations/counts`  | `{ all, unanswered, negative }` for the dashboard filter chips                         |
 | GET    | `/conversations/:id`     | summary + messages oldest first + `leadEmail`                                          |
 | PATCH  | `/messages/:id/feedback` | `{ feedback: UP\|DOWN\|NONE }`; assistant messages only (400 otherwise), idempotent    |
 

@@ -7,6 +7,7 @@ import request from 'supertest';
 
 import {
   ApiErrorSchema,
+  ConversationCountsSchema,
   ConversationDetailSchema,
   ConversationListSchema,
   ConversationMessageSchema,
@@ -79,6 +80,7 @@ describe('conversations API (integration)', () => {
 
   it('requires authentication', async () => {
     await request(server()).get('/conversations').expect(401);
+    await request(server()).get('/conversations/counts').expect(401);
     await request(server()).get('/conversations/abc').expect(401);
     await request(server())
       .patch('/messages/abc/feedback')
@@ -126,6 +128,21 @@ describe('conversations API (integration)', () => {
       (await get(jar, '/conversations?filter=negative').expect(200)).body,
     );
     expect(onlyNegative.items.map((i) => i.id)).toEqual([negative.conversation.id]);
+  });
+
+  it('counts conversations per filter, only for the own workspace', async () => {
+    const { jar, bot } = await signup('counts@clinic.example');
+    const other = await signup('counts-other@clinic.example');
+    await seedConversation(bot);
+    await seedConversation(bot, { status: 'UNANSWERED' });
+    const negative = await seedConversation(bot);
+    await rate(jar, negative.answer.id, { feedback: 'DOWN' }).expect(200);
+    await seedConversation(other.bot, { status: 'UNANSWERED' });
+
+    const counts = ConversationCountsSchema.parse(
+      (await get(jar, '/conversations/counts').expect(200)).body,
+    );
+    expect(counts).toEqual({ all: 3, unanswered: 1, negative: 1 });
   });
 
   it('paginates stably, including conversations with the same lastMessageAt', async () => {
