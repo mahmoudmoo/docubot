@@ -27,12 +27,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "i18n:check": "pnpm --filter @docubot/web i18n:check"
+    "i18n:check": "pnpm --filter @docubot/web i18n:check",
+    "lighthouse": "turbo run build --filter=@docubot/web && lhci autorun"
   },
   "devDependencies": {
     "@commitlint/cli": "^20",
     "@commitlint/config-conventional": "^20",
     "@docubot/config": "workspace:^",
+    "@lhci/cli": "^0.16.1",
     "husky": "^9",
     "lint-staged": "^16",
     "prettier": "^3",

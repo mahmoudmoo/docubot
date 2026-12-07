@@ -45,10 +45,10 @@ describe('DemoPage', () => {
   );
 
   it('has a localized title and no metadata for an unknown locale', async () => {
-    await expect(generateMetadata({ params: Promise.resolve({ locale: 'en' }) })).resolves.toEqual({
-      title: 'Smile Care Dental Clinic — DocuBot live demo',
-      description: expect.stringContaining('fictional dental clinic') as string,
-    });
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: 'en' }) });
+    expect(metadata.title).toBe('Smile Care Dental Clinic — DocuBot live demo');
+    expect(metadata.description).toContain('fictional dental clinic');
+    expect(metadata.alternates?.canonical).toMatch(/\/en\/demo$/);
     await expect(generateMetadata({ params: Promise.resolve({ locale: 'fr' }) })).resolves.toEqual(
       {},
     );

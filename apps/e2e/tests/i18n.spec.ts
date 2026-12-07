@@ -49,7 +49,7 @@ test.describe('language switcher', () => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/en$/);
 
-    await page.getByRole('button', { name: 'العربية' }).click();
+    await page.getByRole('link', { name: 'العربية' }).click();
     await expect(page).toHaveURL(/\/ar$/);
     expect(await htmlAttributes(page)).toEqual({ lang: 'ar', dir: 'rtl' });
   });

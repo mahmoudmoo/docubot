@@ -14,6 +14,7 @@ vi.mock('next-intl', async (importOriginal) => ({
 }));
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => `t:${key}`),
+  setRequestLocale: vi.fn(),
 }));
 const notFound = vi.fn(() => {
   throw new Error('NEXT_NOT_FOUND');

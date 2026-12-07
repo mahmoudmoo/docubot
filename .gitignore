@@ -35,3 +35,4 @@ apps/api/src/generated/
 apps/web/public/widget.js
 apps/web/public/widget-version.json
 apps/web/public/widget-fonts/
+.lighthouseci/

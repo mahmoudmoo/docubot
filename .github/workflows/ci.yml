@@ -187,6 +187,32 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  lighthouse:
+    name: lighthouse
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-workspace
+        with:
+          turbo-cache-key: lighthouse
+      # Lighthouse CI audits the production build of the public landing page (en + ar, mobile
+      # emulation) and fails below 95 performance or under 100 accessibility / best practices / SEO.
+      # Thresholds live in lighthouserc.json. The landing page is static, so no API is needed.
+      - run: pnpm lighthouse
+        env:
+          # Lighthouse's SEO audit requires the canonical URL to point at the page's own origin.
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      - name: Upload Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-report
+          path: .lighthouseci
+          if-no-files-found: warn
+          retention-days: 14
+
   security:
     name: security
     runs-on: ubuntu-latest
