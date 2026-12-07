@@ -67,6 +67,8 @@ interface Topic {
   text: string;
   /** Only a heading so far: the next text of the same script belongs to it. */
   headingOnly: boolean;
+  /** A whole `Q:`/`A:` pair: never split by script, and never merged into another topic. */
+  faq: boolean;
 }
 
 const PARAGRAPH_BREAK = /\n\s*\n/;
@@ -80,6 +82,10 @@ const LATIN_LETTER = /\p{Script=Latin}/gu;
 const LIST_ITEM = /^([-*•–]|\d+[.)])\s/u;
 /** Sentences end with punctuation; headings do not (a trailing colon is fine: "Prices:"). */
 const SENTENCE_END = /[.!?؟۔,،;؛]$/u;
+/** FAQ entries are stored as `Q: …\nA: …` (documents/text-entry.ts); FAQ files often look alike. */
+const FAQ_QUESTION = 'Q:';
+/** An answer line anywhere in a paragraph (the question may span several lines). */
+const FAQ_ANSWER = /^A:/mu;
 
 function nonEmpty(parts: string[]): string[] {
   return parts.map((part) => part.trim()).filter((part) => part.length > 0);
@@ -223,16 +229,61 @@ function scriptRuns(paragraph: string): { script: Script; lines: string[] }[] {
   return runs;
 }
 
+/** A paragraph, or a whole FAQ pair: a `Q:` paragraph through the paragraph with its `A:` line. */
+interface Block {
+  text: string;
+  faq: boolean;
+}
+
+/**
+ * Splits a section body into paragraphs, joining each FAQ pair into one block. A question
+ * without an answer before the next `Q:` stays an ordinary paragraph.
+ */
+function blocks(body: string): Block[] {
+  const result: Block[] = [];
+  // Paragraphs of an open question, still waiting for its `A:` line.
+  let open: string[] = [];
+  const releaseOpen = () => {
+    result.push(...open.map((text) => ({ text, faq: false })));
+    open = [];
+  };
+  for (const paragraph of nonEmpty(body.split(PARAGRAPH_BREAK))) {
+    if (paragraph.startsWith(FAQ_QUESTION)) {
+      releaseOpen();
+      open = [paragraph];
+    } else if (open.length > 0) {
+      open.push(paragraph);
+    } else {
+      result.push({ text: paragraph, faq: false });
+      continue;
+    }
+    if (FAQ_ANSWER.test(paragraph)) {
+      result.push({ text: open.join('\n\n'), faq: true });
+      open = [];
+    }
+  }
+  releaseOpen();
+  return result;
+}
+
 /**
  * Groups the paragraphs of a section body into topics. A new topic starts at a paragraph that
  * opens with a heading line, and wherever the script changes (an English section is never
  * packed with its Arabic translation, even inside one paragraph). A heading on its own
  * paragraph joins the paragraph after it. Fragments under `minChars` join the previous topic of
  * the same script rather than become a chunk of their own.
+ *
+ * An FAQ pair is always a topic of its own and is never split by script (DOC-29): the Latin
+ * `Q:`/`A:` labels make `A: 300` look "Latin" next to an Arabic question, and splitting there
+ * left two fragments too short to keep — an FAQ with no chunks at all.
  */
 function topics(body: string, minChars: number): string[] {
   const result: Topic[] = [];
-  for (const paragraph of nonEmpty(body.split(PARAGRAPH_BREAK))) {
+  for (const { text: paragraph, faq } of blocks(body)) {
+    if (faq) {
+      result.push({ script: scriptOf(paragraph), text: paragraph, headingOnly: false, faq });
+      continue;
+    }
     const titled = isTitleLine(paragraph.split('\n')[0] ?? '');
     for (const [i, run] of scriptRuns(paragraph).entries()) {
       const text = run.lines.join('\n').trim();
@@ -251,7 +302,7 @@ function topics(body: string, minChars: number): string[] {
         // ("Opening hours" / "Saturday to Thursday 10 AM – 10 PM"); the next title starts anew.
         last.headingOnly = false;
       } else {
-        result.push({ script: run.script, text, headingOnly });
+        result.push({ script: run.script, text, headingOnly, faq: false });
       }
     }
   }
@@ -261,6 +312,7 @@ function topics(body: string, minChars: number): string[] {
     const previous = merged.at(-1);
     if (
       previous &&
+      !topic.faq &&
       topic.text.length < minChars &&
       (previous.script === topic.script || topic.script === null)
     ) {
@@ -307,5 +359,11 @@ export function chunkText(text: string, options: ChunkOptions = {}): Chunk[] {
     contents.length <= 1
       ? contents
       : contents.filter((content) => content.length >= minChars || content.includes('\n'));
+  // Non-empty text never ends with zero chunks (DOC-29): when every piece looked like noise
+  // (e.g. "Hi" + "أهلًا"), the text is all the owner wrote, so it is kept whole.
+  const whole = normalized.trim();
+  if (kept.length === 0 && whole.length > 0) {
+    kept.push(...pack(split(whole, maxChars), maxChars, overlapChars));
+  }
   return kept.map((content, index) => ({ index, content, tokenCount: estimateTokens(content) }));
 }

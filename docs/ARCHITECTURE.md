@@ -225,6 +225,11 @@ literally answers. The rules, in order:
    nearest heading.
 4. **Fragments.** A topic under 40 characters joins the topic before it when both share a script; a lone
    line under 40 characters that cannot ("Page 2") is dropped, unless it is the whole document.
+5. **FAQ pairs (DOC-29).** A `Q:` paragraph through the paragraph holding its `A:` line (how typed-in
+   FAQs are stored) is always one topic of its own: never split by script — the Latin labels make
+   `A: 300` look Latin next to an Arabic question — and never merged into the topic before it.
+6. **Never empty.** Non-empty text always yields at least one chunk: if every piece was dropped as a
+   fragment ("Hi" + "أهلًا"), the whole text is kept. `NO_TEXT_FOUND` therefore only means blank text.
 
 The owner's ≈ 900-character clinic file (hours, location, prices, booking in English, then in Arabic) used
 to be one chunk; it is now eight. **Tuning:** `DEFAULT_MAX_CHUNK_CHARS` / `DEFAULT_OVERLAP_CHARS` /

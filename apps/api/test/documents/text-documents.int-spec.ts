@@ -20,7 +20,7 @@ import { VectorRepository } from '../../src/database/vector.repository';
 import { IngestionTrigger } from '../../src/ingestion/ingestion.trigger';
 import { CookieJar } from '../auth/cookies';
 import { useTestDatabase } from '../db';
-import { createDocument } from '../factories';
+import { createConversation, createDocument, createMessage } from '../factories';
 
 import type { App } from 'supertest/types';
 
@@ -163,6 +163,63 @@ describe('Text/FAQ entries, delete and re-index (integration, fake AI)', () => {
         .send({ question: QUESTION, answer: ANSWER })
         .expect(409);
       expect(errorCode(res.body)).toBe('DOCUMENT_LIMIT_REACHED');
+    });
+  });
+
+  describe('short FAQ entries (DOC-29)', () => {
+    /** Waits for ingestion and checks the FAQ is READY as one retrievable chunk with its Q and A. */
+    async function expectOneRetrievableChunk(workspaceId: string, id: string, content: string) {
+      await trigger.idle();
+      const stored = await db.prisma.document.findUniqueOrThrow({ where: { id } });
+      expect(stored).toMatchObject({ status: 'READY', error: null, chunkCount: 1, content });
+      const hits = await retrieve(workspaceId, content);
+      expect(hits[0]).toMatchObject({ documentId: id, content });
+    }
+
+    it.each([
+      ['a short Arabic FAQ (production report)', 'الكشف بكام', 'الكشف بـ 300 جنيه'],
+      ['a short Arabic FAQ with a numeric answer', 'الكشف بكام ؟', '300'],
+      ['an Arabic question with an English answer', 'الكشف بكام', '300 EGP'],
+      ['a short English FAQ', 'Price?', '300 EGP'],
+    ])('turns %s READY with one chunk holding the question and answer', async (_, q, a) => {
+      const { jar, workspaceId } = await signup(
+        `short-${Math.random().toString(36).slice(2)}@clinic.example`,
+      );
+      const created = await addFaq(jar, q, a);
+      await expectOneRetrievableChunk(workspaceId, created.id, `Q: ${q}\nA: ${a}`);
+    });
+
+    it('indexes an answer added from a conversation (the dialog sends its first question)', async () => {
+      const { jar, workspaceId } = await signup('dialog@clinic.example');
+      const bot = await db.prisma.bot.findUniqueOrThrow({ where: { workspaceId } });
+      const conversation = await createConversation(db.prisma, bot, { status: 'UNANSWERED' });
+      await createMessage(db.prisma, conversation, {
+        role: 'USER',
+        content: 'السلام عليكم\nالكشف بكام ؟',
+      });
+      const detail = await call('get', `/conversations/${conversation.id}`, jar).expect(200);
+      const question = (detail.body as { firstQuestion: string }).firstQuestion;
+
+      const created = await addFaq(jar, question, '300');
+      await expectOneRetrievableChunk(workspaceId, created.id, `Q: ${question}\nA: 300`);
+    });
+
+    it('recovers an FAQ that failed before the fix through Re-index', async () => {
+      const { jar, workspaceId } = await signup('recover@clinic.example');
+      const content = 'Q: الكشف بكام ؟\nA: 300';
+      const failed = await createDocument(db.prisma, workspaceId, {
+        name: 'FAQ: الكشف بكام ؟',
+        type: 'TEXT',
+        status: 'FAILED',
+        content,
+      });
+      await db.prisma.document.update({
+        where: { id: failed.id },
+        data: { error: 'NO_TEXT_FOUND' },
+      });
+
+      await call('post', `/documents/${failed.id}/reindex`, jar).expect(202);
+      await expectOneRetrievableChunk(workspaceId, failed.id, content);
     });
   });
 
