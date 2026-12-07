@@ -253,6 +253,55 @@ describe('chunkText', () => {
     });
   });
 
+  describe('FAQ entries and short texts (DOC-29)', () => {
+    const contents = (text: string) => chunkText(text).map((chunk) => chunk.content);
+
+    it.each([
+      ['an Arabic question with a numeric answer', 'Q: الكشف بكام ؟\nA: 300'],
+      ['an Arabic question with an English answer', 'Q: الكشف بكام\nA: 300 EGP'],
+      ['an English question with an Arabic answer', 'Q: Price?\nA: ٣٠٠ جنيه'],
+      ['a short Arabic FAQ', 'Q: الكشف بكام\nA: الكشف بـ 300 جنيه'],
+      ['a short English FAQ', 'Q: Price?\nA: 300 EGP'],
+    ])('keeps %s as one chunk', (_name, text) => {
+      expect(contents(text)).toEqual([text]);
+    });
+
+    it('never splits a question from its answer, even when each is long enough alone', () => {
+      const text =
+        'Q: هل عندكم خدمة تبييض الأسنان بالليزر في العيادة؟\n' +
+        'A: Yes, laser whitening takes one hour and costs 800 EGP.';
+
+      expect(contents(text)).toEqual([text]);
+    });
+
+    it('keeps a multi-line question and a multi-paragraph answer together', () => {
+      const text =
+        'Q: Do you work on Fridays?\nAnd on holidays?\n\nA: Fridays no.\n\nHolidays yes.';
+
+      expect(contents(text)).toEqual([text]);
+    });
+
+    it('gives every Q/A pair of an FAQ document its own chunk', () => {
+      const intro = `${words(12, 'intro')}.`;
+      const first = 'Q: How do I book?\nA: Call 0100 000 0000.';
+      const second = 'Q: الكشف بكام؟\nA: 300';
+
+      expect(contents(`${intro}\n\n${first}\n\n${second}`)).toEqual([intro, first, second]);
+    });
+
+    it('treats a question without an answer as an ordinary paragraph', () => {
+      const unanswered = `Q: ${words(10, 'open')}`;
+      const pair = 'Q: How do I book?\nA: Call 0100 000 0000.';
+
+      expect(contents(`${unanswered}\n\n${pair}`)).toEqual([unanswered, pair]);
+    });
+
+    it('keeps non-empty text whole when every topic is shorter than the minimum', () => {
+      expect(contents('Open 9-5\nمفتوح')).toEqual(['Open 9-5\nمفتوح']);
+      expect(contents('Hi\n\nأهلًا')).toEqual(['Hi\n\nأهلًا']);
+    });
+  });
+
   describe('isTitleLine', () => {
     it.each(['Opening hours', 'Prices:', 'مواعيد العمل', 'How to book', 'Q&A'])(
       'treats "%s" as a heading',
