@@ -502,7 +502,80 @@
   "landing": {
     "title": "DocuBot",
     "tagline": "AI customer support that answers from your documents — in Arabic and English.",
-    "liveDemo": "Live demo"
+    "meta": {
+      "title": "DocuBot — AI customer support from your documents, in Arabic & English",
+      "description": "Upload your FAQs, price lists and policies. DocuBot answers customers on your website from your own files only, shows the source, and hands unanswered questions back to your team."
+    },
+    "header": {
+      "navLabel": "Main",
+      "homeLabel": "DocuBot home",
+      "liveDemo": "Live demo",
+      "login": "Log in",
+      "startFree": "Start free"
+    },
+    "hero": {
+      "eyebrow": "AI customer support · Arabic & English",
+      "title": "Turn your documents into a support assistant that answers customers 24/7.",
+      "subtitle": "Upload your FAQs, price lists and policies. DocuBot answers questions on your website from your own files only, shows the source, and hands unanswered questions back to your team.",
+      "primaryCta": "Create your bot — free",
+      "demoCta": "Try it on a demo clinic"
+    },
+    "chat": {
+      "label": "Example conversation",
+      "name": "Smile Assistant",
+      "subtitle": "Answers from 5 documents"
+    },
+    "how": {
+      "title": "How it works",
+      "steps": {
+        "upload": {
+          "title": "Upload your files",
+          "body": "PDF, Word, text or FAQs you type in. We split them into chunks and index them for search."
+        },
+        "customize": {
+          "title": "Customize and test",
+          "body": "Name your bot, pick a color, write a welcome message and test answers in the playground."
+        },
+        "install": {
+          "title": "Paste one line on your site",
+          "body": "Your customers chat in Arabic or English. You see every conversation and every unanswered question."
+        }
+      }
+    },
+    "useCases": {
+      "title": "Built for businesses with repeated questions",
+      "items": {
+        "clinics": {
+          "title": "Clinics & labs",
+          "body": "Prices, opening hours, insurance and test preparation."
+        },
+        "stores": {
+          "title": "Online stores",
+          "body": "Shipping, returns, sizes and payment methods."
+        },
+        "telecom": {
+          "title": "Internet & telecom",
+          "body": "Packages, billing questions and outage procedures."
+        },
+        "training": {
+          "title": "Training centers",
+          "body": "Course dates, fees, certificates and enrolment steps."
+        },
+        "realEstate": {
+          "title": "Real estate",
+          "body": "Unit details, payment plans and viewing appointments."
+        },
+        "hr": {
+          "title": "Internal HR",
+          "body": "Leave, benefits and policy questions from your own staff."
+        }
+      }
+    },
+    "footer": {
+      "text": "DocuBot — a portfolio project by Mahmoud Ashraf",
+      "github": "GitHub",
+      "githubLabel": "DocuBot source code on GitHub"
+    }
   },
   "dev": {
     "title": "UI kit",

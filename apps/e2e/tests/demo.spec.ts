@@ -78,9 +78,7 @@ test.describe('live demo', () => {
   }, testInfo) => {
     const locale = localeOf(testInfo);
     await page.goto(`/${locale}`);
-    await page
-      .getByRole('link', { name: locale === 'ar' ? 'جرّب العرض الحي' : 'Live demo' })
-      .click();
+    await page.getByRole('link', { name: locale === 'ar' ? 'جرّب الديمو' : 'Live demo' }).click();
 
     await expect(page).toHaveURL(`/${locale}/demo`);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');

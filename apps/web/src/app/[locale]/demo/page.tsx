@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { DemoSite } from '@/components/demo/demo-site';
 import { routing } from '@/i18n/routing';
+import { localeAlternates } from '@/lib/seo';
 import { resolveDemoBotKey } from '@docubot/shared';
 
 import type { Metadata } from 'next';
@@ -15,7 +16,11 @@ export async function generateMetadata({ params }: DemoPageProps): Promise<Metad
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: 'demo' });
-  return { title: t('meta.title'), description: t('meta.description') };
+  return {
+    title: t('meta.title'),
+    description: t('meta.description'),
+    alternates: localeAlternates(locale, '/demo'),
+  };
 }
 
 /**

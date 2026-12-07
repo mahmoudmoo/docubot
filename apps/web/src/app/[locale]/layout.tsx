@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { ToastProvider } from '@/components/ui/toast';
 import { getDirection, routing } from '@/i18n/routing';
@@ -29,6 +29,9 @@ export default async function LocaleLayout({ children, params }: Readonly<Locale
   const { locale } = await params;
   // Security: only allow-listed locales reach `<html lang>` or the message loader.
   if (!hasLocale(routing.locales, locale)) notFound();
+  // Lets pages that are statically generated (the landing page) render without request-time locale detection.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- see the same call in page.tsx
+  setRequestLocale(locale);
 
   return (
     <html
