@@ -57,6 +57,17 @@ A walk through every item of Standards §10 against the code, plus a check of th
   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`
   and a restrictive `Permissions-Policy` on every route.
 
+**OWASP ZAP baseline (local run)**
+
+Passive baseline scan of a production build of the web app on localhost (, 59 rules passed,
+0 failures). Findings: **Medium, CSP header not set** (accepted for now, first follow-up below: Next.js needs
+nonces); Low: missing (not needed, the app embeds nothing cross-origin that requires
+isolation), a cookie without (the language preference, which holds nothing sensitive and is
+read by the client), and one match that is the framework's own client error strings,
+not a server stack trace (the API returns generic errors with a request id). Informational: URL parameters,
+non-storable pages, authentication form detected. No finding is above Medium, and the Medium one is tracked. The
+same scan runs against the deployed sites with the workflow.
+
 **Confirmed clean**
 
 - `pnpm audit --audit-level=high`: no high or critical advisories (the CI gate).
