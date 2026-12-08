@@ -172,6 +172,13 @@ Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
   `schedule: false`, 2-connection pool over `DATABASE_URL`); maintenance runs explicitly at the start of
   each drain. pg-boss creates its own `pgboss` schema on first use. Details: [ARCHITECTURE.md → Ingestion](ARCHITECTURE.md#ingestion).
 - **Cold starts:** the first request after idle boots Nest (~1–2 s).
+- **NestJS stays on 11 for now (DOC-26).** NestJS 12 is ESM-only. The API compiles to CommonJS, so on Vercel
+  it would load Nest through Node's `require(esm)`. Locally that works on Node ≥ 22.12, both with plain
+  `node` and under `@vercel/node-bridge`'s launcher. But the `docubot-api` preview of the upgrade crashed on
+  every request (`500 FUNCTION_INVOCATION_FAILED`), while the same env on Nest 11 was healthy. The
+  function's runtime log was not available, so the upgrade was reverted rather than shipped blind.
+  Revisit it with the Vercel runtime log at hand. Options are to move the API to ESM, or to bundle the
+  function to CommonJS.
 
 ## Sessions across two Vercel projects
 
