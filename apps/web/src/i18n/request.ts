@@ -3,7 +3,9 @@ import { getRequestConfig } from 'next-intl/server';
 
 import { routing } from './routing';
 
-// next-intl's stable API; the `next/root-params` replacement is still experimental in Next 15.
+// `requestLocale` is deprecated in favour of `next/root-params`, but root params only cover
+// segments above the first layout, and our root `app/layout.tsx` sits above `[locale]`. Moving
+// to it means restructuring the layouts, so it stays a follow-up (DOC-26 PR notes).
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- see above
 export default getRequestConfig(async ({ requestLocale }) => {
   const requested = await requestLocale;

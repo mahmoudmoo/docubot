@@ -177,16 +177,16 @@ Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
 
 Web and API are different **sites** (`vercel.app` is on the Public Suffix List), so cookies the API set
 on its own host would be third-party for the dashboard: `SameSite=Lax` cookies would never ride along on
-`fetch`, and the web middleware could not see them. The web app therefore proxies **`/api/*` → API**
+`fetch`, and the web proxy (`src/proxy.ts`) could not see them. The web app therefore proxies **`/api/*` → API**
 (`rewrites` in `apps/web/next.config.ts`). The browser only ever talks to the web origin, the session
 cookies are first-party there, and the API's `OriginGuard` sees the dashboard `Origin`, which must be in
 `CORS_ORIGINS`.
 
-| Cookie          | Flags                                               | Lifetime | Purpose                                          |
-| --------------- | --------------------------------------------------- | -------- | ------------------------------------------------ |
-| `access_token`  | `HttpOnly; Secure; SameSite=Lax; Path=/`            | 15 min   | JWT checked by the API on every request          |
-| `refresh_token` | `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` | 7 days   | Opaque, rotated on each use, stored hashed       |
-| `has_session`   | `HttpOnly; Secure; SameSite=Lax; Path=/`            | 7 days   | Hint for the web middleware only; grants nothing |
+| Cookie          | Flags                                               | Lifetime | Purpose                                              |
+| --------------- | --------------------------------------------------- | -------- | ---------------------------------------------------- |
+| `access_token`  | `HttpOnly; Secure; SameSite=Lax; Path=/`            | 15 min   | JWT checked by the API on every request              |
+| `refresh_token` | `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` | 7 days   | Opaque, rotated on each use, stored hashed           |
+| `has_session`   | `HttpOnly; Secure; SameSite=Lax; Path=/`            | 7 days   | Hint for the web `src/proxy.ts` only; grants nothing |
 
 Nothing session-related lives in memory: tokens are in cookies and Postgres (`RefreshToken`), and the
 auth rate limits are counted in Postgres (`RateLimitBucket`), so any serverless instance can serve any

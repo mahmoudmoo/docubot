@@ -24,13 +24,14 @@ function startsWithSegment(path: string, prefix: string): boolean {
 }
 
 /**
- * Locale routing (next-intl) plus an auth gate.
+ * Locale routing (next-intl) plus an auth gate. Next 16 renamed `middleware.ts` to `proxy.ts`
+ * (same matcher and behaviour; it now runs on the Node.js runtime instead of Edge).
  *
  * This is a UX redirect, not the security boundary: it only checks that session cookies exist
  * (it cannot verify them without the signing secret). Every API call is still authenticated by
  * the API itself, so a forged cookie gets a page shell and 401s, never data.
  */
-export default function middleware(request: NextRequest): NextResponse {
+export default function proxy(request: NextRequest): NextResponse {
   const [, locale, ...segments] = request.nextUrl.pathname.split('/');
   if (hasLocale(routing.locales, locale)) {
     const rest = `/${segments.join('/')}`;

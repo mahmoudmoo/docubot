@@ -16,7 +16,7 @@ const ATTEMPT_KEY = 'docubot:session-recovery';
  * expired). The refresh cookie is only sent to the auth routes, so only the browser can renew
  * it: call `/auth/me` through the auto-refreshing client, then re-render on the server. If that
  * fails (or already failed once in this tab, which would otherwise loop) log out, which clears
- * the session hint cookie so the middleware stops bouncing back to a protected page.
+ * the session hint cookie so `src/proxy.ts` stops bouncing back to a protected page.
  * Nothing private is rendered meanwhile.
  */
 export function SessionRecovery() {
