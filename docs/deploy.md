@@ -145,9 +145,13 @@ ingest the documents (fake AI by default). The E2E suite does exactly this.
 
 ## Serverless constraints (API on Vercel)
 
-The Nest app runs as a single Vercel Function (zero-config NestJS: `src/main.ts` is the entrypoint,
-`app.listen()` is intercepted by the runtime). `apps/api/vercel.json` builds `@docubot/shared` first through
-Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
+The Nest app runs as a single Vercel Function (zero-config NestJS preset, `app.listen()` is intercepted by
+the runtime). `apps/api/vercel.json` runs the API's Turborepo build (`@docubot/shared`, then `nest build`,
+then `scripts/bundle-function.mjs`) and sets `"outputDirectory": "dist/function"`, so the preset takes the
+bundled `dist/function/main.cjs` as the entrypoint instead of compiling `src/main.ts` itself. Vercel then
+traces the few packages left outside the bundle (Prisma, `pg`, `pg-boss`, `argon2`, `pino`, `unpdf`,
+`mammoth`, `swagger-ui-dist`). Locally (`pnpm dev`, `pnpm start`) the unbundled `nest build` output runs as
+before. Why: [ADR 0006](adr/0006-bundle-api-function-for-vercel.md).
 
 - **Request body limit: 4.5 MB** per request (Vercel platform limit; bigger bodies get `413` before Nest
   sees them). Document uploads (DOC-10) are therefore capped at **4 MB per file** (`MAX_DOCUMENT_BYTES`,
@@ -172,13 +176,15 @@ Turborepo, then Vercel compiles and traces the API with its own TypeScript step.
   `schedule: false`, 2-connection pool over `DATABASE_URL`); maintenance runs explicitly at the start of
   each drain. pg-boss creates its own `pgboss` schema on first use. Details: [ARCHITECTURE.md → Ingestion](ARCHITECTURE.md#ingestion).
 - **Cold starts:** the first request after idle boots Nest (~1–2 s).
-- **NestJS stays on 11 for now (DOC-26).** NestJS 12 is ESM-only. The API compiles to CommonJS, so on Vercel
-  it would load Nest through Node's `require(esm)`. Locally that works on Node ≥ 22.12, both with plain
-  `node` and under `@vercel/node-bridge`'s launcher. But the `docubot-api` preview of the upgrade crashed on
-  every request (`500 FUNCTION_INVOCATION_FAILED`), while the same env on Nest 11 was healthy. The
-  function's runtime log was not available, so the upgrade was reverted rather than shipped blind.
-  Revisit it with the Vercel runtime log at hand. Options are to move the API to ESM, or to bundle the
-  function to CommonJS.
+- **No `require(esm)` inside the function (DOC-30).** NestJS 12 is ESM-only and the API compiles to
+  CommonJS. Plain Node ≥ 22.12 loads ESM through `require()`, but Vercel's function launcher patches
+  `Module._load`, and there the same `require()` fails with `ERR_REQUIRE_ESM` (every request answered
+  `500 FUNCTION_INVOCATION_FAILED`). The bundle inlines NestJS and the CommonJS packages that require it
+  (`@nestjs/throttler`, `nestjs-pino`), so nothing ESM is ever `require()`d. ESM-only packages left
+  outside the bundle (`pg-boss`, `unpdf`) are loaded with a native `import()`. CI's `build` job runs
+  `pnpm --filter @docubot/api smoke:function`, which boots the bundle with `--no-experimental-require-module`
+  and fails if it still needs `require(esm)`. A new dependency that is ESM-only and imported statically
+  must be inlined, not added to `EXTERNAL` in `scripts/bundle-function.mjs`.
 
 ## Sessions across two Vercel projects
 
