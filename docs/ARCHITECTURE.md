@@ -1,5 +1,47 @@
 # DocuBot — Architecture
 
+## System overview
+
+```mermaid
+flowchart LR
+    Visitor([Visitor]) --> Widget[Widget<br/>Shadow DOM]
+    Widget -->|"/public/bots/:key/*"| API
+    Owner([Owner]) --> Web[Dashboard<br/>Next.js]
+    Web -->|"/api/* rewrite, cookies"| API
+    subgraph API [NestJS API on Vercel Functions]
+        Auth[auth, workspaces, bots]
+        Docs[documents + ingestion]
+        Chat[ChatEngine]
+        Public[public widget API]
+    end
+    Public --> Chat
+    Docs --> Queue[(pg-boss)]
+    Chat --> PG[(Postgres + pgvector)]
+    Docs --> PG
+    Queue --- PG
+    Chat --> Gemini{{Gemini}}
+    Docs --> Gemini
+```
+
+Two deployables (the web app and the API, each a Vercel project), one database (Neon Postgres with
+`pgvector`), one external AI provider. The widget is a static file served by the web app. There is no
+separate worker, cache or vector service.
+
+## Key decisions
+
+| Decision                                                                                  | Why                                                                                | Record                                                      |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| pnpm + Turborepo monorepo, strict TypeScript, Zod shared by API, web and widget           | One change can span schema, API and UI; one validation source                      | [ADR 0001](adr/0001-monorepo-and-stack.md)                  |
+| Vectors in Postgres (`pgvector`, HNSW cosine)                                             | Tenant isolation is a `WHERE`, chunks and documents change in one transaction      | [ADR 0002](adr/0002-pgvector-vs-external-vector-db.md)      |
+| Job queue in Postgres (`pg-boss`), drained on demand                                      | Vercel has no long-running worker; no Redis to host                                | [ADR 0003](adr/0003-pg-boss-vs-redis-queue.md)              |
+| `httpOnly` cookie sessions behind a same-origin `/api` proxy, no tokens in `localStorage` | An XSS bug cannot steal a credential                                               | [ADR 0004](adr/0004-cookie-sessions-vs-localstorage-jwt.md) |
+| Widget as one framework-free script in a Shadow DOM                                       | Isolation both ways, about 7 KB, RTL and focus handled in the host page            | [ADR 0005](adr/0005-shadow-dom-widget.md)                   |
+| Similarity threshold before generation: below it the model is not called                  | A refusal that cannot hallucinate, and no token cost                               | [Similarity threshold](#similarity-threshold-calibration)   |
+| Small, topic-focused chunks that never mix scripts                                        | An embedding is the average meaning of its text; mixed chunks match nothing well   | [Chunking](#chunking)                                       |
+| Provider interfaces and a deterministic fake AI                                           | Tests and CI never call the real API; the fake can model a prompt-injection victim | [Embeddings and failures](#embeddings-and-failures)         |
+
+Threats and controls: [SECURITY.md](SECURITY.md).
+
 ## Data model
 
 PostgreSQL 16 with the `pgvector` extension, managed by Prisma 7

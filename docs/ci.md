@@ -4,11 +4,13 @@ Implements [Engineering Standards §8](ENGINEERING.md#8-ci-pipeline-github-actio
 Every pull request and every push to `main` runs the gates below. All of them are **required status
 checks** on `main`, so a PR cannot be merged while any of them is red, pending, or out of date.
 
-| Workflow                         | Triggers                                         | Jobs (= required check names)                                                                 |
-| -------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`       | `pull_request`, push to `main`                   | `setup`, `lint`, `typecheck`, `unit`, `integration`, `e2e`, `build`, `lighthouse`, `security` |
-| `.github/workflows/pr-title.yml` | PR opened / edited / synchronized / (un)labelled | `pr-title`                                                                                    |
-| `.github/workflows/codeql.yml`   | `pull_request`, push to `main`, weekly (Mon)     | `codeql`                                                                                      |
+| Workflow                         | Triggers                                         | Jobs (= required check names)                                                                         |
+| -------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `.github/workflows/ci.yml`       | `pull_request`, push to `main`                   | `setup`, `lint`, `typecheck`, `unit`, `integration`, `e2e`, `build`, `lighthouse`, `security`         |
+| `.github/workflows/pr-title.yml` | PR opened / edited / synchronized / (un)labelled | `pr-title`                                                                                            |
+| `.github/workflows/docs.yml`     | `pull_request`/push touching `*.md`, weekly      | `links` (lychee over every Markdown file; blocks PRs, only warns on push)                             |
+| `.github/workflows/zap.yml`      | manual, weekly                                   | `zap` (OWASP ZAP passive baseline of the deployed sites; report-only, see [SECURITY.md](SECURITY.md)) |
+| `.github/workflows/codeql.yml`   | `pull_request`, push to `main`, weekly (Mon)     | `codeql`                                                                                              |
 
 After CI succeeds on `main`, `.github/workflows/deploy.yml` releases that commit (not a PR check; see
 [deploy.md](deploy.md)).

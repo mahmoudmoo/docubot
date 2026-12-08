@@ -1,0 +1,29 @@
+# Checks every link in the Markdown files (README, docs/, ADRs). Relative links and anchors are checked
+# offline on every PR; external links are checked too, but only warn on push so a third-party outage
+# never blocks a release. See lychee.toml for exclusions.
+name: Docs
+
+on:
+  pull_request:
+    paths: ['**/*.md', 'lychee.toml', '.github/workflows/docs.yml']
+  push:
+    branches: [main]
+    paths: ['**/*.md', 'lychee.toml', '.github/workflows/docs.yml']
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Markdown links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config lychee.toml --no-progress --include-fragments './**/*.md'
+          fail: ${{ github.event_name == 'pull_request' }}

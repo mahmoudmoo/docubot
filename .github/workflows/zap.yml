@@ -1,0 +1,34 @@
+# OWASP ZAP baseline scan of the deployed web app and API. Passive only: it spiders with ordinary GET
+# requests and flags missing headers, cookie flags and similar; it does not attack or submit forms.
+# Report-only (never blocks): run it from the Actions tab or wait for the weekly schedule, then triage
+# medium and higher alerts as described in docs/SECURITY.md.
+name: ZAP baseline
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 2'
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    name: zap (${{ matrix.target.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { name: web, url: 'https://docubot-web.vercel.app/en' }
+          - { name: api, url: 'https://docubot-api.vercel.app/health' }
+    steps:
+      - uses: actions/checkout@v7
+      - name: ZAP baseline scan
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ matrix.target.url }}
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: zap-report-${{ matrix.target.name }}

@@ -7,6 +7,22 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 /** Where the API lives. Read at build time (Vercel: set per environment, see docs/deploy.md). */
 const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/+$/, '');
 
+/**
+ * Baseline hardening for every page (OWASP ZAP baseline findings, DOC-25). No CSP yet: Next.js
+ * inlines bootstrap scripts, so a safe policy needs per-request nonces (follow-up in docs/SECURITY.md).
+ * - nosniff: the browser must not guess a type for a response (script-from-upload attacks).
+ * - frame-ancestors via X-Frame-Options: the dashboard is never meant to be framed (clickjacking).
+ *   The widget is a script, not a frame, so customer sites are unaffected.
+ * - Referrer-Policy: do not leak dashboard paths to third parties.
+ * - Permissions-Policy: the app uses no camera, microphone or geolocation.
+ */
+const SECURITY_HEADERS = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -31,6 +47,10 @@ const nextConfig: NextConfig = {
   headers() {
     const immutable = 'public, max-age=31536000, immutable';
     return Promise.resolve([
+      {
+        source: '/:path*',
+        headers: SECURITY_HEADERS,
+      },
       {
         source: '/widget.js',
         has: [{ type: 'query' as const, key: 'v' }],
