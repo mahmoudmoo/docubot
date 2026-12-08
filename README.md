@@ -107,7 +107,7 @@ Data model, sequence diagrams for ingestion and chat, and the reasoning behind e
 | Area     | Choice                                                                                                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Monorepo | pnpm workspaces + Turborepo, Node.js 22, TypeScript `strict`                                                                                                                    |
-| API      | NestJS 11, Prisma 7, Zod validation shared with the web app                                                                                                                     |
+| API      | NestJS 12, Prisma 7, Zod validation shared with the web app                                                                                                                     |
 | Database | PostgreSQL 16 + `pgvector` (Neon in production)                                                                                                                                 |
 | Queue    | `pg-boss` (jobs live in Postgres, no Redis)                                                                                                                                     |
 | AI       | Google Gemini: `gemini-embedding-001` (768-d) and `gemini-3.5-flash-lite` for answers, behind `LlmProvider` / `EmbeddingProvider` interfaces and a deterministic fake for tests |
@@ -118,7 +118,7 @@ Data model, sequence diagrams for ingestion and chat, and the reasoning behind e
 
 ## Quick start
 
-You need Node.js 22 (22.22.1 or newer — `engine-strict` is on), pnpm 9 (`corepack enable`) and Docker (local Postgres + pgvector).
+You need Node.js 22 (22.22.3 or newer — `engine-strict` is on), pnpm 9 (`corepack enable`) and Docker (local Postgres + pgvector).
 
 ```sh
 pnpm install
