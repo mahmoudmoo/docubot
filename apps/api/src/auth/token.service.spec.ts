@@ -28,8 +28,10 @@ describe('TokenService', () => {
   describe('access tokens', () => {
     it('signs HS256 tokens with sub/wid claims that expire in 15 minutes', () => {
       const token = makeService().signAccessToken(principal);
-      // With `complete: true` the type argument is the payload (@nestjs/jwt 12).
-      const decoded = jwt.decode<Record<string, number>>(token, { complete: true });
+      const decoded = jwt.decode<{ header: { alg: string }; payload: Record<string, number> }>(
+        token,
+        { complete: true },
+      );
 
       expect(decoded.header.alg).toBe('HS256');
       expect(decoded.payload).toMatchObject({ sub: 'user_1', wid: 'ws_1' });

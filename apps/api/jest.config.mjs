@@ -26,20 +26,7 @@ const config = {
         module: { type: 'commonjs', ignoreDynamic: true },
       },
     ],
-    // NestJS 12 ships ESM only. The compiled API loads it with Node's require(esm), but Jest only
-    // supports require(esm) from Node 24.9, so under Jest the @nestjs packages are compiled to
-    // CommonJS like our own sources (see transformIgnorePatterns below).
-    '^.+\\.js$': [
-      '@swc/jest',
-      {
-        jsc: { parser: { syntax: 'ecmascript' }, target: 'es2022' },
-        module: { type: 'commonjs', ignoreDynamic: true },
-      },
-    ],
   },
-  // Everything in node_modules stays untransformed except the @nestjs packages (pnpm layout:
-  // node_modules/.pnpm/<pkg>/node_modules/@nestjs/<name>/…).
-  transformIgnorePatterns: ['[/\\\\]node_modules[/\\\\](?!\\.pnpm[/\\\\]|@nestjs[/\\\\])'],
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/**/*.spec.ts',
