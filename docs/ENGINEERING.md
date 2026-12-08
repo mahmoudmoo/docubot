@@ -18,7 +18,7 @@ DocuBot is a multi-tenant SaaS that turns a business's documents (FAQs, price li
 | Area              | Choice                                                                                                                              |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Monorepo          | pnpm workspaces + Turborepo, Node.js 22 LTS, TypeScript `strict: true` everywhere                                                   |
-| API               | NestJS 11 (`apps/api`), Prisma ORM, PostgreSQL 16 + `pgvector`                                                                      |
+| API               | NestJS 12 (`apps/api`), Prisma ORM, PostgreSQL 16 + `pgvector`                                                                      |
 | Validation        | Zod schemas in `packages/shared`, used by API (via a Zod validation pipe) and Web (react-hook-form)                                 |
 | Background jobs   | `pg-boss` (Postgres-backed queue — no Redis needed)                                                                                 |
 | AI                | Google Gemini (chat + embeddings) behind `LlmProvider` / `EmbeddingProvider` interfaces; a deterministic `FakeAiProvider` for tests |

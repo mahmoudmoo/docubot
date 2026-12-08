@@ -4,7 +4,7 @@
   "description": "AI customer-support chatbot (RAG) that answers from your documents in Arabic & English.",
   "packageManager": "pnpm@9.15.9",
   "engines": {
-    "node": ">=22.22.1"
+    "node": ">=22.22.3"
   },
   "scripts": {
     "dev": "turbo run dev --filter=@docubot/api --filter=@docubot/web",

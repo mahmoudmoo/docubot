@@ -178,6 +178,10 @@ jobs:
           turbo-cache-key: build
       # The widget's build ends with `size-limit`, which fails it above 25 KB gzipped (DOC-17).
       - run: pnpm build
+      # Boots the API's Vercel function bundle with require(esm) switched off, as the Vercel
+      # launcher effectively runs it (DOC-30).
+      - name: API function smoke test
+        run: pnpm --filter @docubot/api smoke:function
       - name: Widget bundle size
         run: |
           {
