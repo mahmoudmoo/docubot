@@ -18,11 +18,11 @@ DocuBot is a multi-tenant SaaS that turns a business's documents (FAQs, price li
 | Area              | Choice                                                                                                                              |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Monorepo          | pnpm workspaces + Turborepo, Node.js 22 LTS, TypeScript `strict: true` everywhere                                                   |
-| API               | NestJS 11 (`apps/api`), Prisma ORM, PostgreSQL 16 + `pgvector`                                                                      |
+| API               | NestJS 12 (`apps/api`), Prisma ORM, PostgreSQL 16 + `pgvector`                                                                      |
 | Validation        | Zod schemas in `packages/shared`, used by API (via a Zod validation pipe) and Web (react-hook-form)                                 |
 | Background jobs   | `pg-boss` (Postgres-backed queue — no Redis needed)                                                                                 |
 | AI                | Google Gemini (chat + embeddings) behind `LlmProvider` / `EmbeddingProvider` interfaces; a deterministic `FakeAiProvider` for tests |
-| Web               | Next.js 15 App Router (`apps/web`), Tailwind CSS v4, shadcn/ui, next-intl (ar/en + RTL), TanStack Query                             |
+| Web               | Next.js 16 App Router (`apps/web`), Tailwind CSS v4, shadcn/ui, next-intl (ar/en + RTL), TanStack Query                             |
 | Widget            | `apps/widget` — framework-free TypeScript, built by Vite into one IIFE file, rendered inside **Shadow DOM**                         |
 | Unit tests        | Jest (API), Vitest + React Testing Library + MSW (Web, Widget)                                                                      |
 | Integration tests | Jest + Supertest + Testcontainers (`pgvector/pgvector:pg16`)                                                                        |
