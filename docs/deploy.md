@@ -2,12 +2,12 @@
 
 Implements [Engineering Standards §9](ENGINEERING.md#9-cd-deploy-on-merge-to-main).
 
-| What           | Where                                                    | Live URL                                                                            |
-| -------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Web (Next.js)  | Vercel project `docubot-web`, root `apps/web`            | https://docubot-web.vercel.app                                                      |
-| API (NestJS)   | Vercel project `docubot-api`, root `apps/api` (function) | https://docubot-api.vercel.app — [`/health`](https://docubot-api.vercel.app/health) |
-| Database       | Neon project `docubot`, region Frankfurt, `vector` on    | —                                                                                   |
-| Vercel account | Hobby, team slug `mahmoud-ashraf2`                       | —                                                                                   |
+| What           | Where                                                    | Live URL                                                                              |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Web (Next.js)  | Vercel project `docubot-web`, root `apps/web`            | https://docubot-web.vercel.app                                                        |
+| API (NestJS)   | Vercel project `docubot-api`, root `apps/api` (function) | `https://docubot-api.vercel.app` — [`/health`](https://docubot-api.vercel.app/health) |
+| Database       | Neon project `docubot`, region Frankfurt, `vector` on    | —                                                                                     |
+| Vercel account | Hobby, team slug `mahmoud-ashraf2`                       | —                                                                                     |
 
 ## Environments
 
