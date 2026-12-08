@@ -223,3 +223,5 @@ hook) and every PR uses the [template](.github/pull_request_template.md). See
 Built by [Mahmoud (mahmoudmoo)](https://github.com/mahmoudmoo) as an end-to-end portfolio project: product
 design, API, dashboard, widget, CI/CD and deployment. Questions and feedback are welcome as
 [GitHub issues](https://github.com/mahmoudmoo/docubot/issues).
+
+LinkedIn: [Mahmoud Ashraf](https://www.linkedin.com/in/mahmoud-ashraf-dev/) · [launch post](https://www.linkedin.com/feed/update/urn:li:activity:7536056006804639744/)
