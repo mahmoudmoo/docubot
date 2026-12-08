@@ -4,7 +4,7 @@
   "description": "AI customer-support chatbot (RAG) that answers from your documents in Arabic & English.",
   "packageManager": "pnpm@9.15.9",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.1"
   },
   "scripts": {
     "dev": "turbo run dev --filter=@docubot/api --filter=@docubot/web",
@@ -31,12 +31,12 @@
     "lighthouse": "turbo run build --filter=@docubot/web && lhci autorun"
   },
   "devDependencies": {
-    "@commitlint/cli": "^20",
-    "@commitlint/config-conventional": "^20",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@docubot/config": "workspace:^",
     "@lhci/cli": "^0.16.1",
     "husky": "^9",
-    "lint-staged": "^16",
+    "lint-staged": "^17.7.0",
     "prettier": "^3",
     "turbo": "^2.11",
     "typescript": "~5.9.3"

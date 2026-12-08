@@ -118,7 +118,7 @@ Data model, sequence diagrams for ingestion and chat, and the reasoning behind e
 
 ## Quick start
 
-You need Node.js 22, pnpm 9 (`corepack enable`) and Docker (local Postgres + pgvector).
+You need Node.js 22 (22.22.1 or newer — `engine-strict` is on), pnpm 9 (`corepack enable`) and Docker (local Postgres + pgvector).
 
 ```sh
 pnpm install
