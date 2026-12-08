@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 /**
  * Layout of every authenticated screen. Security: the session is confirmed with the API on the
  * server *before* anything is rendered, so a forged or expired cookie never shows protected UI
- * (the middleware only checks that a cookie exists).
+ * (`src/proxy.ts` only checks that a cookie exists).
  */
 export default async function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
   const result = await fetchServerSession();

@@ -11,7 +11,7 @@ export type ServerSession =
 /**
  * Resolves the session on the server by calling `GET /auth/me` with the browser's access
  * cookie. Used by the protected layout so nothing private is rendered before the API has
- * confirmed who the user is (the middleware alone only checks that a cookie exists).
+ * confirmed who the user is (`src/proxy.ts` alone only checks that a cookie exists).
  *
  * Only the access cookie is forwarded: the API needs nothing else and the refresh cookie is
  * scoped to the auth routes anyway. Never cached: the answer is per user.

@@ -14,7 +14,7 @@ export async function generateMetadata({
   return { title: `${t('title')} · DocuBot` };
 }
 
-/** Onboarding wizard. Protected by the middleware; progress is stored on the server. */
+/** Onboarding wizard. Protected by `src/proxy.ts`; progress is stored on the server. */
 export default function OnboardingPage() {
   return <OnboardingWizard />;
 }

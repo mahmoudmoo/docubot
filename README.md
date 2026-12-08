@@ -63,7 +63,7 @@ closely. Real screenshots of the running app are in [`docs/screenshots`](docs/sc
 flowchart LR
     Visitor([Visitor on a customer site]) --> Widget[Widget<br/>Shadow DOM, one script]
     Widget -->|"/public/bots/:key/chat (SSE)"| API
-    Owner([Business owner]) --> Dashboard[Dashboard<br/>Next.js 15]
+    Owner([Business owner]) --> Dashboard[Dashboard<br/>Next.js 16]
     Dashboard -->|"/api/* proxy, cookie session"| API
 
     subgraph API [NestJS API on Vercel Functions]
@@ -111,14 +111,14 @@ Data model, sequence diagrams for ingestion and chat, and the reasoning behind e
 | Database | PostgreSQL 16 + `pgvector` (Neon in production)                                                                                                                                 |
 | Queue    | `pg-boss` (jobs live in Postgres, no Redis)                                                                                                                                     |
 | AI       | Google Gemini: `gemini-embedding-001` (768-d) and `gemini-3.5-flash-lite` for answers, behind `LlmProvider` / `EmbeddingProvider` interfaces and a deterministic fake for tests |
-| Web      | Next.js 15 App Router, Tailwind CSS v4, shadcn/ui, next-intl (ar/en + RTL), TanStack Query                                                                                      |
+| Web      | Next.js 16 App Router, Tailwind CSS v4, shadcn/ui, next-intl (ar/en + RTL), TanStack Query                                                                                      |
 | Widget   | Framework-free TypeScript, Vite IIFE bundle, Shadow DOM                                                                                                                         |
 | Tests    | Jest, Vitest + Testing Library + MSW, Supertest + Testcontainers, Playwright                                                                                                    |
 | CI/CD    | GitHub Actions, Vercel (web + API), Neon                                                                                                                                        |
 
 ## Quick start
 
-You need Node.js 22, pnpm 9 (`corepack enable`) and Docker (local Postgres + pgvector).
+You need Node.js 22 (22.22.1 or newer — `engine-strict` is on), pnpm 9 (`corepack enable`) and Docker (local Postgres + pgvector).
 
 ```sh
 pnpm install

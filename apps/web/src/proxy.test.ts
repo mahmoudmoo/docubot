@@ -1,19 +1,19 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 
-import middleware, { config } from './middleware';
+import proxy, { config } from './proxy';
 
 function run(path: string, cookies: Record<string, string> = {}) {
   const request = new NextRequest(new URL(path, 'http://localhost:3000'));
   for (const [name, value] of Object.entries(cookies)) {
     request.cookies.set(name, value);
   }
-  return middleware(request);
+  return proxy(request);
 }
 
 const location = (response: Response) => response.headers.get('location');
 
-describe('middleware', () => {
+describe('proxy', () => {
   // eslint-disable-next-line security/detect-non-literal-regexp -- the pattern is our own constant
   const matcher = new RegExp(`^${config.matcher[0]}$`);
 
