@@ -58,7 +58,7 @@
     "@nestjs/testing": "^12.6.3",
     "@swc/core": "^1.16.30",
     "@swc/jest": "^0.2.39",
-    "@testcontainers/postgresql": "^11.14.0",
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/jest": "^30",
