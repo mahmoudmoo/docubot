@@ -19,7 +19,7 @@
     "@types/node": "^22",
     "@vitest/coverage-v8": "^5",
     "eslint": "^10",
-    "jsdom": "^29",
+    "jsdom": "^31",
     "size-limit": "^14.3.0",
     "typescript": "~5.9.3",
     "vite": "^8",

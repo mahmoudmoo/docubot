@@ -44,7 +44,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
-    "jsdom": "^29",
+    "jsdom": "^31",
     "msw": "^2",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.4.0",
