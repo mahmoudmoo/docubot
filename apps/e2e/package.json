@@ -14,7 +14,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@docubot/config": "workspace:^",
     "@playwright/test": "^1.65.2",
-    "@types/node": "^22",
+    "@types/node": "^26",
     "eslint": "^10",
     "typescript": "~5.9.3"
   }
