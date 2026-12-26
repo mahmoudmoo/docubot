@@ -34,9 +34,9 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@docubot/config": "workspace:^",
-    "@lhci/cli": "^0.16.1",
+    "@lhci/cli": "^0.18.0",
     "husky": "^9",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "prettier": "^3",
     "turbo": "^2.11",
     "typescript": "~5.9.3"
